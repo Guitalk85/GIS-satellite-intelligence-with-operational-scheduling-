@@ -1,0 +1,2388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BFC — Prototype Options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: 'IBM Plex Sans', -apple-system, sans-serif; font-size: 13px; background: #f0f2f0; color: rgba(0,0,0,0.87); overflow: hidden; }
+
+/* ── PROTOTYPE SWITCHER ── */
+.switcher { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; background: #111; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; height: 40px; }
+.switcher-label { color: #888; font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase; }
+.switcher-tabs { display: flex; gap: 4px; }
+.sw-tab { padding: 5px 16px; border-radius: 5px; font-size: 12px; font-weight: 500; cursor: pointer; border: none; background: transparent; color: #888; transition: all 0.15s; }
+.sw-tab.active { background: #2E7D3A; color: #fff; }
+.sw-tab:hover:not(.active) { background: #222; color: #ccc; }
+.switcher-hint { color: #555; font-size: 11px; font-style: italic; }
+
+.proto-screen { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; display: none; }
+.proto-screen.visible { display: flex; flex-direction: column; }
+
+/* ── SHARED: TOPBAR ── */
+.topbar { background: #2E7D3A; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; height: 50px; flex-shrink: 0; }
+.topbar-brand { color: #fff; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.topbar-center { color: #b8dfc0; font-size: 12px; display: flex; align-items: center; gap: 5px; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #2E7D3A; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.body-layout { display: flex; flex: 1; overflow: hidden; }
+
+/* ── SHARED: SIDEBAR ── */
+.sidebar { width: 190px; background: #1b5e27; display: flex; flex-direction: column; padding: 10px 0; flex-shrink: 0; }
+.sb-section { padding: 10px 14px 3px; font-size: 9.5px; color: #6db87a; letter-spacing: 0.8px; text-transform: uppercase; font-weight: 600; }
+.sb-item { padding: 8px 16px; color: #c3e6c9; font-size: 12.5px; display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.sb-item:hover { background: rgba(255,255,255,0.07); }
+.sb-item.active { background: #2E7D3A; color: #fff; border-right: 3px solid #81c784; font-weight: 500; }
+.sb-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.4; flex-shrink: 0; }
+
+/* ── SHARED: TOAST ── */
+.toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1b5e27; color: #fff; padding: 10px 22px; border-radius: 24px; font-size: 12.5px; font-weight: 500; opacity: 0; transition: all 0.3s; pointer-events: none; z-index: 9999; white-space: nowrap; }
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* ══════════════════════════════════════════
+   PROTOTYPE C — AGGREGATION PLAN
+══════════════════════════════════════════ */
+
+/* Plans list view */
+#protoC .plans-list-wrap { flex: 1; overflow-y: auto; padding: 20px 24px; }
+#protoC .plans-list-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+#protoC .plans-list-title { font-size: 22px; font-weight: 700; color: #111; }
+#protoC .btn-create { background: #2E7D3A; color: #fff; border: none; padding: 9px 16px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+#protoC .filters-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f5f7f5; border-radius: 8px; margin-bottom: 14px; }
+#protoC .filter-pill-c { background: #fff; border: 1px solid #e0e0e0; padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; color: #555; }
+#protoC .filter-search { flex: 1; background: #fff; border: 1px solid #e0e0e0; border-radius: 7px; padding: 6px 12px; font-size: 12px; color: #888; display: flex; align-items: center; gap: 6px; }
+#protoC .total-plans { font-size: 11.5px; color: #888; }
+#protoC .plans-table-header { display: grid; grid-template-columns: 2fr 1.4fr 1.3fr 1.6fr 0.9fr; padding: 10px 16px; gap: 12px; border-bottom: 1px solid #f0f0f0; background: #fafafa; }
+#protoC .plans-table-header span { font-size: 11px; color: #888; font-weight: 600; letter-spacing: 0.3px; }
+#protoC .plan-list-row { display: grid; grid-template-columns: 2fr 1.4fr 1.3fr 1.6fr 0.9fr; padding: 14px 16px; gap: 12px; border-bottom: 1px solid #f5f5f5; cursor: pointer; transition: background 0.1s; align-items: center; }
+#protoC .plan-list-row:hover { background: #f7faf7; }
+#protoC .pl-name { font-size: 13.5px; font-weight: 700; color: #111; }
+#protoC .pl-id { font-size: 11.5px; color: #999; margin-top: 2px; }
+#protoC .pl-target { font-size: 13px; color: #222; font-weight: 600; }
+#protoC .pl-product { font-size: 11.5px; color: #888; margin-top: 2px; }
+#protoC .pl-date { font-size: 12.5px; color: #444; }
+#protoC .pl-date-end { font-size: 11.5px; color: #888; margin-top: 2px; }
+#protoC .pl-activities { font-size: 11.5px; color: #666; line-height: 1.7; }
+#protoC .pl-status-active { background: #e8f5e9; color: #2E7D3A; font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 4px; display: inline-block; letter-spacing: 0.3px; }
+#protoC .pl-status-closed { background: #ffe0d4; color: #d84315; font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 4px; display: inline-block; letter-spacing: 0.3px; }
+#protoC .pl-status-upcoming { background: #fff3e0; color: #e65100; font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 4px; display: inline-block; letter-spacing: 0.3px; }
+#protoC .pl-badge-pre { background: #e1f5fe; color: #01579b; font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; margin-left: 6px; vertical-align: middle; letter-spacing: 0.3px; }
+
+/* Empty state for Ready to harvest in Kharif */
+#protoC .empty-harvest { padding: 40px 30px; text-align: center; }
+#protoC .empty-icon { width: 64px; height: 64px; border-radius: 50%; background: #f5f7f5; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; }
+#protoC .empty-title { font-size: 15px; font-weight: 700; color: #333; margin-bottom: 6px; }
+#protoC .empty-sub { font-size: 12.5px; color: #888; line-height: 1.5; max-width: 380px; margin: 0 auto 16px; }
+#protoC .empty-cta { background: #2E7D3A; color: #fff; border: none; padding: 8px 16px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+/* Rich village cards (Kharif Find Farmers) */
+#protoC .village-cards-wrap { padding: 0; }
+#protoC .vcard-list-header { padding: 10px 16px; background: #fafafa; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+#protoC .vcard-list-label { font-size: 11.5px; font-weight: 700; color: #555; }
+#protoC .vcard-list-sort { font-size: 11px; color: #aaa; }
+#protoC .vcard { padding: 16px 18px; border-bottom: 1px solid #f0f0f0; display: flex; gap: 14px; align-items: flex-start; cursor: pointer; transition: background 0.1s; }
+#protoC .vcard:hover { background: #f9fdf9; }
+#protoC .vcard:last-child { border-bottom: none; }
+#protoC .vcard-rank-badge { width: 28px; height: 28px; border-radius: 50%; background: #f0f0f0; color: #555; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+#protoC .vcard-rank-badge.top { background: #fff8e1; color: #f57f17; border: 1.5px solid #ffe082; }
+#protoC .vcard-content { flex: 1; min-width: 0; }
+#protoC .vcard-top-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 10px; }
+#protoC .vcard-name-block { flex: 1; }
+#protoC .vcard-name { font-size: 16px; font-weight: 700; color: #111; }
+#protoC .vcard-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#protoC .vcard-tag-top { background: #fff8e1; color: #f57f17; font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; letter-spacing: 0.3px; border: 1px solid #ffe082; }
+#protoC .vcard-meta { font-size: 11.5px; color: #888; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
+#protoC .vcard-meta-dot { color: #ccc; }
+#protoC .vcard-actions { display: flex; gap: 6px; flex-shrink: 0; }
+#protoC .btn-vcard-primary { background: #2E7D3A; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+#protoC .btn-vcard-secondary { background: #fff; color: #2E7D3A; border: 1px solid #a5d6a7; padding: 6px 12px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+#protoC .vcard-reason { font-size: 12.5px; color: #444; line-height: 1.55; margin-bottom: 9px; }
+#protoC .vcard-reason .acc { color: #d84315; font-weight: 700; }
+#protoC .vcard-reason .grn { color: #2E7D3A; font-weight: 700; }
+#protoC .vcard-reason .blue { color: #0277bd; font-weight: 700; }
+#protoC .vcard-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+#protoC .vcard-chip { font-size: 10.5px; padding: 3px 9px; border-radius: 14px; border: 1px solid; }
+#protoC .vchip-o { background: #fff3e0; color: #bf360c; border-color: #ffcc80; }
+#protoC .vchip-g { background: #e8f5e9; color: #1b5e20; border-color: #a5d6a7; }
+#protoC .vchip-blue { background: #e1f5fe; color: #01579b; border-color: #81d4fa; }
+#protoC .vchip-gray { background: #f5f5f5; color: #666; border-color: #ddd; }
+
+/* Pre-season banner (Kharif) */
+#protoC .preseason-banner { background: #e1f5fe; border: 1px solid #81d4fa; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+#protoC .preseason-icon { width: 30px; height: 30px; border-radius: 50%; background: #0277bd; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+#protoC .preseason-text { flex: 1; font-size: 12.5px; color: #01579b; line-height: 1.5; }
+#protoC .preseason-text strong { font-weight: 700; }
+
+#protoC .main { flex: 1; overflow: hidden; display: flex; position: relative; }
+#protoC .plan-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+#protoC .plan-topbar { background: #fff; border-bottom: 1px solid #e8e8e8; padding: 10px 22px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+#protoC .back-btn { color: #2E7D3A; font-size: 20px; cursor: pointer; }
+#protoC .plan-id { font-size: 11.5px; color: #888; }
+#protoC .badge-active { background: #e8f5e9; color: #2E7D3A; font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 4px; border: 1px solid #a5d6a7; }
+#protoC .btn-sm { border: 1px solid #ddd; background: #fff; color: #444; padding: 6px 14px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+#protoC .plan-title { font-size: 20px; font-weight: 700; color: #111; padding: 14px 22px 2px; }
+#protoC .metric-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; padding: 12px 22px; }
+#protoC .mcard { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; padding: 12px 15px; }
+#protoC .mcard-label { font-size: 11px; color: #888; margin-bottom: 3px; }
+#protoC .mcard-val { font-size: 16px; font-weight: 700; color: #111; }
+#protoC .mcard-sub { font-size: 10px; color: #aaa; margin-top: 2px; }
+#protoC .tab-row { display: flex; background: #fff; border-bottom: 1px solid #e8e8e8; padding: 0 22px; flex-shrink: 0; }
+#protoC .ctab { padding: 11px 18px; font-size: 13px; color: #888; cursor: pointer; border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+#protoC .ctab.active { color: #2E7D3A; border-bottom-color: #2E7D3A; font-weight: 600; }
+#protoC .content { padding: 16px 22px; display: flex; flex-direction: column; gap: 14px; }
+#protoC .shortfall { background: #fff8f8; border: 1px solid #ffcdd2; border-radius: 8px; padding: 14px 16px; }
+#protoC .shortfall-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+#protoC .shortfall-label { color: #c62828; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+#protoC .shortfall-pct { color: #c62828; font-size: 13px; font-weight: 600; }
+#protoC .shortfall-sub { color: #777; font-size: 11.5px; margin-bottom: 8px; }
+#protoC .prog { height: 7px; background: #ffcdd2; border-radius: 4px; overflow: hidden; }
+#protoC .prog-fill { height: 100%; background: #e53935; border-radius: 4px; }
+#protoC .prog-lbl { font-size: 10.5px; color: #aaa; margin-top: 4px; }
+#protoC .action-card { background: #fff8f8; border: 1px solid #ffcdd2; border-radius: 8px; padding: 13px 16px; }
+#protoC .action-title { color: #c62828; font-size: 12px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+#protoC .action-item { font-size: 12px; color: #555; margin-bottom: 5px; padding-left: 10px; line-height: 1.5; }
+#protoC .action-link { color: #1565c0; text-decoration: none; cursor: pointer; }
+#protoC .focus-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; overflow: hidden; }
+#protoC .focus-header { padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0f0f0; }
+#protoC .focus-title { font-size: 13.5px; font-weight: 700; color: #111; }
+#protoC .toggle { display: flex; background: #f2f4f2; border-radius: 7px; padding: 3px; gap: 2px; }
+#protoC .tog-btn { padding: 6px 15px; border-radius: 5px; font-size: 12px; cursor: pointer; border: none; background: transparent; color: #666; font-weight: 500; transition: all 0.15s; }
+#protoC .tog-btn.active { background: #fff; color: #1a1a1a; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+#protoC .hint-bar { font-size: 11.5px; color: #666; padding: 7px 16px; border-bottom: 1px solid #f0f0f0; background: #fafafa; }
+#protoC table { width: 100%; border-collapse: collapse; }
+#protoC thead th { font-size: 11px; color: #888; font-weight: 600; padding: 9px 16px; text-align: left; background: #fafafa; border-bottom: 1px solid #f0f0f0; letter-spacing: 0.2px; }
+#protoC thead th.r { text-align: right; }
+#protoC tbody td { padding: 11px 16px; border-bottom: 1px solid #f5f5f5; font-size: 12.5px; color: #222; vertical-align: middle; }
+#protoC tbody td.r { text-align: right; }
+#protoC tbody tr:last-child td { border-bottom: none; }
+#protoC tbody tr { cursor: pointer; transition: background 0.1s; }
+#protoC tbody tr:hover { background: #f7faf7; }
+#protoC tbody tr.csel { background: #e8f5e9; }
+#protoC .vname { font-weight: 700; font-size: 12.5px; color: #111; }
+#protoC .vdist { font-size: 11px; color: #999; margin-top: 1px; }
+#protoC .abig { font-size: 14px; font-weight: 700; color: #111; }
+#protoC .asub { font-size: 10.5px; color: #999; margin-top: 1px; }
+#protoC .ubar { width: 56px; height: 6px; background: #eee; border-radius: 3px; overflow: hidden; display:inline-block; }
+#protoC .ubar-fill { height: 100%; border-radius: 3px; }
+#protoC .tbl-footer { font-size: 11px; color: #aaa; padding: 8px 16px; border-top: 1px solid #f0f0f0; text-align: center; }
+#protoC .go-banner { border-bottom: 1px solid #f0f0f0; }
+#protoC .go-label-bar { background: #FFF8E1; border-bottom: 1px solid #ffe082; padding: 9px 16px; display: flex; align-items: center; gap: 7px; }
+#protoC .go-label { font-size: 10.5px; font-weight: 700; color: #5d4000; letter-spacing: 0.5px; text-transform: uppercase; }
+#protoC .go-body { padding: 16px 16px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+#protoC .go-left { flex: 1; }
+#protoC .go-village { font-size: 22px; font-weight: 700; color: #111; margin-bottom: 3px; }
+#protoC .go-dist { font-size: 12px; color: #888; margin-bottom: 12px; }
+#protoC .go-why { font-size: 13px; color: #333; line-height: 1.65; }
+#protoC .go-why .acc { color: #d84315; font-weight: 700; }
+#protoC .go-why .grn { color: #2E7D3A; font-weight: 700; }
+#protoC .go-chips { display: flex; gap: 7px; margin-top: 12px; flex-wrap: wrap; }
+#protoC .chip { font-size: 11px; padding: 4px 11px; border-radius: 20px; border: 1px solid; display: inline-block; }
+#protoC .chip-o { background: #fff3e0; color: #bf360c; border-color: #ffcc80; }
+#protoC .chip-g { background: #e8f5e9; color: #1b5e20; border-color: #a5d6a7; }
+#protoC .chip-gray { background: #f5f5f5; color: #666; border-color: #ddd; }
+#protoC .go-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
+#protoC .btn-visit { background: #2E7D3A; color: #fff; border: none; padding: 10px 20px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; }
+#protoC .btn-map { background: #fff; color: #2E7D3A; border: 1px solid #a5d6a7; padding: 8px 16px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; }
+#protoC .others-header { padding: 10px 16px 7px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0f0f0; }
+#protoC .others-label { font-size: 11.5px; color: #555; font-weight: 700; }
+#protoC .others-sort { font-size: 11px; color: #aaa; }
+#protoC .other-row { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #f5f5f5; gap: 12px; cursor: pointer; transition: background 0.1s; }
+#protoC .other-row:hover { background: #f7faf7; }
+#protoC .other-row:last-child { border-bottom: none; }
+#protoC .other-row.csel { background: #e8f5e9; }
+#protoC .c-rank { width: 20px; height: 20px; border-radius: 50%; background: #f0f0f0; color: #888; font-size: 10.5px; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+#protoC .oinfo { flex: 1; }
+#protoC .oname { font-size: 12.5px; font-weight: 700; color: #111; }
+#protoC .osub { font-size: 11px; color: #999; margin-top: 1px; }
+#protoC .mini-bar { width: 52px; height: 5px; background: #eee; border-radius: 3px; overflow: hidden; }
+#protoC .mini-fill { height: 100%; background: #ef9f27; border-radius: 3px; }
+#protoC .onums { text-align: right; flex-shrink: 0; }
+#protoC .omiss { font-size: 13px; font-weight: 700; color: #d84315; }
+#protoC .olost { font-size: 10.5px; color: #bbb; margin-top: 1px; }
+/* Detail panel */
+#protoC .detail-panel { position: absolute; top: 0; right: 0; width: 420px; height: 100%; background: #fff; border-left: 1px solid #e0e0e0; display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.25s cubic-bezier(0.4,0,0.2,1); z-index: 10; box-shadow: -4px 0 20px rgba(0,0,0,0.08); }
+#protoC .detail-panel.open { transform: translateX(0); }
+#protoC .dp-header { padding: 14px 18px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+#protoC .dp-village { font-size: 17px; font-weight: 700; color: #111; }
+#protoC .dp-dist { font-size: 11.5px; color: #999; margin-top: 2px; }
+#protoC .close-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #eee; background: #fafafa; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #666; }
+#protoC .close-btn:hover { background: #f0f0f0; }
+#protoC .dp-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 16px; }
+#protoC .dp-map-area { background: #f8faf8; border: 1px solid #e8e8e8; border-radius: 8px; overflow: hidden; }
+#protoC .dp-map-title { font-size: 11px; color: #888; font-weight: 600; padding: 8px 12px; border-bottom: 1px solid #eee; letter-spacing: 0.3px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+#protoC .dp-map-source { font-size: 9.5px; color: #aaa; font-weight: 500; text-transform: none; letter-spacing: 0; }
+#protoC .dp-map-svg-wrap { position: relative; width: 100%; height: 440px; background: #f7faf5; overflow: hidden; flex-shrink: 0; }
+#protoC #cDetailMap { width: 100%; height: 100%; display: block; }
+#protoC .dp-bd-title { font-size: 12px; font-weight: 700; color: #333; margin-bottom: 10px; }
+#protoC .dp-bd-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f5f5f5; }
+#protoC .dp-bd-row:last-child { border-bottom: none; }
+#protoC .dp-bd-left { display: flex; align-items: center; gap: 8px; }
+#protoC .dp-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+#protoC .dp-bd-label { font-size: 12.5px; color: #333; }
+#protoC .dp-bd-hint { font-size: 11px; color: #aaa; margin-top: 1px; }
+#protoC .dp-bd-val { font-size: 14px; font-weight: 700; }
+#protoC .todo-card { background: #f7fdf8; border: 1px solid #c8e6c9; border-radius: 8px; padding: 13px 15px; }
+#protoC .todo-title { font-size: 12px; font-weight: 700; color: #1b5e20; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+#protoC .todo-item { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 9px; }
+#protoC .todo-num { width: 20px; height: 20px; border-radius: 50%; background: #2E7D3A; color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+#protoC .todo-text { font-size: 12.5px; color: #333; line-height: 1.5; }
+#protoC .dp-footer { padding: 14px 18px; border-top: 1px solid #f0f0f0; display: flex; gap: 10px; flex-shrink: 0; }
+#protoC .btn-primary { flex: 1; background: #2E7D3A; color: #fff; border: none; padding: 11px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; }
+#protoC .btn-secondary { flex: 1; background: #fff; color: #2E7D3A; border: 1.5px solid #a5d6a7; padding: 11px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* Schedule visit confirmation modal */
+#protoC .modal-backdrop { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 100; display: none; align-items: center; justify-content: center; }
+#protoC .modal-backdrop.show { display: flex; }
+#protoC .modal { background: #fff; width: 440px; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.25); }
+#protoC .modal-icon-wrap { padding: 22px 24px 0; display: flex; justify-content: center; }
+#protoC .modal-check { width: 56px; height: 56px; border-radius: 50%; background: #e8f5e9; display: flex; align-items: center; justify-content: center; }
+#protoC .modal-body { padding: 14px 24px 18px; text-align: center; }
+#protoC .modal-title { font-size: 17px; font-weight: 700; color: #111; margin-bottom: 6px; }
+#protoC .modal-sub { font-size: 13px; color: #666; line-height: 1.55; }
+#protoC .modal-sub strong { color: #111; font-weight: 700; }
+#protoC .modal-details { background: #f7fdf8; border: 1px solid #c8e6c9; border-radius: 8px; padding: 12px 14px; margin: 14px 24px 0; text-align: left; }
+#protoC .modal-detail-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 12.5px; }
+#protoC .modal-detail-label { color: #666; }
+#protoC .modal-detail-val { color: #1b5e20; font-weight: 700; }
+#protoC .modal-actions { padding: 16px 24px 22px; display: flex; gap: 10px; }
+#protoC .modal-btn-primary { flex: 1.5; background: #2E7D3A; color: #fff; border: none; padding: 11px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; }
+#protoC .modal-btn-primary:hover { background: #256430; }
+#protoC .modal-btn-secondary { flex: 1; background: #fff; color: #666; border: 1px solid #ddd; padding: 11px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
+#protoC .modal-btn-secondary:hover { background: #f5f5f5; }
+
+/* Visit-created banner inside content */
+#protoC .visit-banner { background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 8px; padding: 11px 14px; display: none; align-items: center; gap: 10px; }
+#protoC .visit-banner.show { display: flex; }
+#protoC .visit-banner-icon { width: 28px; height: 28px; border-radius: 50%; background: #2E7D3A; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+#protoC .visit-banner-text { flex: 1; font-size: 12.5px; color: #1b5e20; line-height: 1.45; }
+#protoC .visit-banner-text strong { font-weight: 700; }
+#protoC .visit-banner-link { background: none; border: none; color: #1565c0; font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 8px; }
+#protoC .visit-banner-close { background: none; border: none; color: #888; font-size: 16px; cursor: pointer; padding: 0 4px; line-height: 1; }
+
+/* Why this village expansion (Option 1) */
+#protoC .why-link-wrap-c { padding: 12px 16px 14px; display: flex; align-items: center; justify-content: center; border-top: 1px solid #f0f0f0; }
+#protoC .why-link-c { background: none; border: none; color: #2E7D3A; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 6px; }
+#protoC .why-link-c:hover { background: #f1f8f2; }
+#protoC .why-arrow-c { font-size: 11px; transition: transform 0.2s; display: inline-block; }
+#protoC .why-arrow-c.open { transform: rotate(180deg); }
+#protoC .why-panel-c { background: #fafdfb; border-top: 1px solid #e8f0e9; max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+#protoC .why-panel-c.open { max-height: 600px; }
+#protoC .why-inner-c { padding: 14px 16px 16px; }
+#protoC .why-intro-c { font-size: 12px; color: #555; margin-bottom: 12px; line-height: 1.5; }
+#protoC .why-intro-c strong { color: #1b5e20; font-weight: 700; }
+#protoC .why-table-c { background: #fff; border: 1px solid #e8e8e8; border-radius: 7px; overflow: hidden; }
+#protoC .why-thead-c { display: grid; grid-template-columns: 1.6fr 0.9fr 0.9fr 0.9fr 1fr; background: #f5f7f5; padding: 8px 12px; gap: 6px; border-bottom: 1px solid #eee; }
+#protoC .why-thead-c span { font-size: 10px; color: #888; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+#protoC .why-thead-c span.r { text-align: right; }
+#protoC .why-row-c { display: grid; grid-template-columns: 1.6fr 0.9fr 0.9fr 0.9fr 1fr; padding: 9px 12px; gap: 6px; border-bottom: 1px solid #f5f5f5; align-items: center; }
+#protoC .why-row-c:last-child { border-bottom: none; }
+#protoC .why-row-c.winner { background: #f1f8f2; }
+#protoC .why-vname-c { font-size: 12.5px; font-weight: 700; color: #111; display: flex; align-items: center; gap: 5px; }
+#protoC .why-star-c { color: #f9a825; font-size: 13px; }
+#protoC .why-cell-c { font-size: 12px; text-align: right; }
+#protoC .why-cell-c.miss { color: #d84315; font-weight: 700; }
+#protoC .why-cell-c.dist { color: #777; }
+#protoC .why-cell-c.ready-yes { color: #2E7D3A; font-weight: 600; }
+#protoC .why-cell-c.ready-no { color: #888; }
+#protoC .why-cell-c.lost { color: #aaa; }
+#protoC .why-pick-reason-c { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 7px; padding: 10px 12px; margin-top: 12px; }
+#protoC .why-pick-title-c { font-size: 11px; font-weight: 700; color: #8a6500; letter-spacing: 0.3px; text-transform: uppercase; margin-bottom: 4px; }
+#protoC .why-pick-text-c { font-size: 12px; color: #444; line-height: 1.55; }
+#protoC .why-pick-text-c strong { color: #111; font-weight: 700; }
+
+/* ══════════════════════════════════════════
+   PROTOTYPE A — SCHEDULING NUDGE
+══════════════════════════════════════════ */
+#protoA .main { flex: 1; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+#protoA .sched-topbar { background: #fff; border-bottom: 1px solid #e8e8e8; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+#protoA .sched-title { font-size: 18px; font-weight: 700; color: #111; display: flex; align-items: center; gap: 10px; }
+#protoA .today-pill { font-size: 12px; color: #2E7D3A; background: #e8f5e9; padding: 3px 10px; border-radius: 12px; font-weight: 600; }
+#protoA .date-lbl { font-size: 12px; color: #aaa; font-weight: 400; }
+#protoA .btn-add { background: #2E7D3A; color: #fff; border: none; padding: 8px 16px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+
+#protoA .filter-row { background: #fff; border-bottom: 1px solid #f0f0f0; padding: 10px 20px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+#protoA .filter-pill { border: 1px solid #e0e0e0; background: #fff; color: #444; padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+#protoA .filter-pill select { border: none; background: transparent; font-size: 12px; cursor: pointer; color: #444; outline: none; }
+#protoA .sched-meta { margin-left: auto; font-size: 11.5px; color: #aaa; }
+
+#protoA .sched-body { flex: 1; overflow-y: auto; }
+#protoA .col-header { display: grid; grid-template-columns: 220px 1fr 1fr 1fr 140px; background: #fafafa; border-bottom: 1px solid #f0f0f0; padding: 8px 20px; gap: 8px; }
+#protoA .col-header span { font-size: 11px; color: #888; font-weight: 600; letter-spacing: 0.2px; }
+#protoA .farmer-row { display: grid; grid-template-columns: 220px 1fr 1fr 1fr 140px; padding: 12px 20px; border-bottom: 1px solid #f5f5f5; gap: 8px; align-items: start; cursor: pointer; transition: background 0.1s; background: #fff; }
+#protoA .farmer-row:hover { background: #f9fdf9; }
+#protoA .farmer-row.selected { background: #f1f8f2; }
+#protoA .farmer-name { font-size: 13px; font-weight: 700; color: #111; }
+#protoA .farmer-phone { font-size: 11.5px; color: #888; margin-top: 2px; }
+#protoA .farmer-loc { font-size: 11px; color: #aaa; margin-top: 1px; display: flex; align-items: center; gap: 3px; }
+#protoA .activity-block { background: #f5f5f5; border-radius: 6px; padding: 7px 10px; font-size: 11px; }
+#protoA .act-status { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 600; margin-bottom: 4px; }
+#protoA .status-completed { background: #e8f5e9; color: #2E7D3A; }
+#protoA .status-allocated { background: #e3f2fd; color: #1565c0; }
+#protoA .status-notready { background: #f5f5f5; color: #999; border: 1px solid #e0e0e0; }
+#protoA .act-date { color: #777; font-size: 11px; }
+#protoA .act-person { color: #555; font-size: 11px; margin-top: 2px; }
+#protoA .flagged { display: inline-block; background: #fff3e0; color: #e65100; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; margin-top: 3px; }
+#protoA .nudge-marker { display: inline-flex; align-items: center; gap: 4px; background: #fff8e1; border: 1px solid #ffe082; color: #8a6500; font-size: 10px; font-weight: 700; padding: 2px 7px 2px 5px; border-radius: 4px; margin-top: 4px; }
+#protoA .nudge-dot { width: 6px; height: 6px; border-radius: 50%; background: #f9a825; flex-shrink: 0; }
+#protoA .farmer-row.has-nudge { border-left: 3px solid transparent; }
+#protoA .farmer-row.has-nudge:hover { border-left-color: #ffc107; }
+#protoA .nudge-info-bar { background: #fafafa; border-bottom: 1px solid #f0f0f0; padding: 7px 20px; font-size: 11.5px; color: #888; display: flex; align-items: center; gap: 6px; }
+#protoA .nudge-info-bar strong { color: #555; font-weight: 600; }
+
+/* NUDGE PANEL */
+#protoA .nudge-overlay { position: absolute; bottom: 0; left: 0; right: 0; z-index: 50; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); pointer-events: none; }
+#protoA .nudge-overlay.show { transform: translateY(0); pointer-events: all; }
+#protoA .nudge-backdrop { background: rgba(0,0,0,0.18); position: absolute; top: -100vh; left: 0; right: 0; bottom: 100%; }
+#protoA .nudge-card { background: #fff; border-top: 1px solid #e0e0e0; box-shadow: 0 -6px 32px rgba(0,0,0,0.1); }
+#protoA .nudge-handle { width: 36px; height: 4px; border-radius: 2px; background: #ddd; margin: 8px auto 0; }
+#protoA .nudge-body { padding: 14px 20px 20px; display: flex; align-items: flex-start; gap: 16px; }
+#protoA .nudge-icon { width: 44px; height: 44px; border-radius: 50%; background: #fff8e1; border: 1.5px solid #ffe082; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+#protoA .nudge-content { flex: 1; }
+#protoA .nudge-eyebrow { font-size: 10.5px; font-weight: 700; color: #f57f17; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 4px; }
+#protoA .nudge-headline { font-size: 15px; font-weight: 700; color: #111; margin-bottom: 6px; line-height: 1.3; }
+#protoA .nudge-headline .village-hl { color: #2E7D3A; }
+#protoA .nudge-sub { font-size: 12.5px; color: #555; line-height: 1.55; }
+#protoA .nudge-sub .acc { color: #d84315; font-weight: 600; }
+#protoA .nudge-sub .grn { color: #2E7D3A; font-weight: 600; }
+#protoA .nudge-chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+#protoA .nchip { font-size: 11px; padding: 3px 10px; border-radius: 20px; border: 1px solid; }
+#protoA .nchip-o { background: #fff3e0; color: #bf360c; border-color: #ffcc80; }
+#protoA .nchip-g { background: #e8f5e9; color: #1b5e20; border-color: #a5d6a7; }
+#protoA .nchip-gray { background: #f5f5f5; color: #666; border-color: #ddd; }
+#protoA .nudge-actions { display: flex; gap: 10px; margin-top: 14px; }
+#protoA .btn-add-stop { background: #2E7D3A; color: #fff; border: none; padding: 10px 20px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; flex: 1; transition: background 0.15s; }
+#protoA .btn-add-stop:hover { background: #256430; }
+#protoA .btn-dismiss { background: #fff; color: #666; border: 1px solid #ddd; padding: 10px 20px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+#protoA .btn-dismiss:hover { background: #f5f5f5; }
+#protoA .nudge-close { position: absolute; top: 14px; right: 18px; background: none; border: none; font-size: 20px; color: #bbb; cursor: pointer; line-height: 1; }
+
+/* SUCCESS OVERLAY for adding stop */
+#protoA .success-banner { background: #e8f5e9; border-top: 1px solid #a5d6a7; padding: 10px 20px; display: flex; align-items: center; gap: 10px; display: none; }
+#protoA .success-banner.show { display: flex; }
+#protoA .success-text { font-size: 12.5px; color: #1b5e20; font-weight: 500; }
+
+
+/* ══════════════════════════════════════════
+   PROTOTYPE B — DAILY BRIEF CARD
+══════════════════════════════════════════ */
+#protoB .main { flex: 1; overflow: hidden; display: flex; flex-direction: column; background: #f0f2f0; }
+#protoB .brief-body { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; max-width: 680px; }
+
+/* GREETING */
+#protoB .greeting { display: flex; align-items: flex-start; justify-content: space-between; }
+#protoB .greeting-text h2 { font-size: 20px; font-weight: 700; color: #111; }
+#protoB .greeting-text p { font-size: 12.5px; color: #888; margin-top: 3px; }
+#protoB .date-badge { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; padding: 8px 14px; text-align: right; }
+#protoB .date-day { font-size: 22px; font-weight: 700; color: #2E7D3A; line-height: 1; }
+#protoB .date-month { font-size: 11px; color: #aaa; margin-top: 2px; }
+
+/* BRIEF STATUS ROW */
+#protoB .status-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#protoB .stat-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; padding: 11px 14px; }
+#protoB .stat-label { font-size: 11px; color: #999; margin-bottom: 4px; }
+#protoB .stat-val { font-size: 17px; font-weight: 700; color: #111; }
+#protoB .stat-sub { font-size: 10.5px; color: #aaa; margin-top: 2px; }
+
+/* MAIN FOCUS CARD */
+#protoB .focus-label { font-size: 11px; font-weight: 700; color: #888; letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+#protoB .focus-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+#protoB .focus-urgency-bar { height: 5px; background: #e53935; }
+#protoB .focus-card-body { padding: 20px 20px 16px; }
+#protoB .focus-village { font-size: 28px; font-weight: 800; color: #111; letter-spacing: -0.5px; line-height: 1; }
+#protoB .focus-dist { font-size: 12.5px; color: #888; margin-top: 5px; margin-bottom: 16px; display: flex; align-items: center; gap: 5px; }
+#protoB .focus-reason { font-size: 14px; color: #333; line-height: 1.65; }
+#protoB .focus-reason .acc { color: #d84315; font-weight: 700; }
+#protoB .focus-reason .grn { color: #2E7D3A; font-weight: 700; }
+#protoB .focus-reason .bold { font-weight: 700; }
+
+#protoB .focus-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #f0f0f0; border-top: 1px solid #f0f0f0; border-bottom: 1px solid #f0f0f0; }
+#protoB .fstat { background: #fafafa; padding: 12px 16px; }
+#protoB .fstat-val { font-size: 20px; font-weight: 800; }
+#protoB .fstat-label { font-size: 10.5px; color: #888; margin-top: 2px; line-height: 1.3; }
+#protoB .fstat-val.red { color: #d84315; }
+#protoB .fstat-val.green { color: #2E7D3A; }
+#protoB .fstat-val.gray { color: #bbb; }
+
+#protoB .focus-actions { padding: 16px 20px; display: flex; gap: 10px; }
+#protoB .btn-go { flex: 2; background: #2E7D3A; color: #fff; border: none; padding: 14px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#protoB .btn-go:hover { background: #256430; }
+#protoB .btn-skip { flex: 1; background: #fff; color: #666; border: 1.5px solid #ddd; padding: 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+#protoB .btn-skip:hover { background: #f5f5f5; }
+
+#protoB .why-link-wrap { padding: 0 20px 16px; display: flex; align-items: center; justify-content: center; }
+#protoB .why-link { background: none; border: none; color: #2E7D3A; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 6px; transition: background 0.15s; }
+#protoB .why-link:hover { background: #f1f8f2; }
+#protoB .why-arrow { font-size: 11px; transition: transform 0.2s; display: inline-block; }
+#protoB .why-arrow.open { transform: rotate(180deg); }
+#protoB .why-panel { background: #fafdfb; border-top: 1px solid #e8f0e9; max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+#protoB .why-panel.open { max-height: 600px; }
+#protoB .why-inner { padding: 14px 20px 16px; }
+#protoB .why-intro { font-size: 12px; color: #555; margin-bottom: 12px; line-height: 1.5; }
+#protoB .why-intro strong { color: #1b5e20; font-weight: 700; }
+#protoB .why-table { background: #fff; border: 1px solid #e8e8e8; border-radius: 7px; overflow: hidden; }
+#protoB .why-thead { display: grid; grid-template-columns: 1.6fr 0.9fr 0.9fr 0.9fr 1fr; background: #f5f7f5; padding: 8px 12px; gap: 6px; border-bottom: 1px solid #eee; }
+#protoB .why-thead span { font-size: 10px; color: #888; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+#protoB .why-thead span.r { text-align: right; }
+#protoB .why-row { display: grid; grid-template-columns: 1.6fr 0.9fr 0.9fr 0.9fr 1fr; padding: 9px 12px; gap: 6px; border-bottom: 1px solid #f5f5f5; align-items: center; }
+#protoB .why-row:last-child { border-bottom: none; }
+#protoB .why-row.winner { background: #f1f8f2; }
+#protoB .why-vname { font-size: 12.5px; font-weight: 700; color: #111; display: flex; align-items: center; gap: 5px; }
+#protoB .why-star { color: #f9a825; font-size: 13px; }
+#protoB .why-cell { font-size: 12px; color: #555; text-align: right; }
+#protoB .why-cell.miss { color: #d84315; font-weight: 700; }
+#protoB .why-cell.dist { color: #777; }
+#protoB .why-cell.ready-yes { color: #2E7D3A; font-weight: 600; }
+#protoB .why-cell.ready-no { color: #888; }
+#protoB .why-cell.lost { color: #aaa; }
+#protoB .why-pick-reason { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 7px; padding: 10px 12px; margin-top: 12px; }
+#protoB .why-pick-title { font-size: 11px; font-weight: 700; color: #8a6500; letter-spacing: 0.3px; text-transform: uppercase; margin-bottom: 4px; }
+#protoB .why-pick-text { font-size: 12px; color: #444; line-height: 1.55; }
+#protoB .why-pick-text strong { color: #111; font-weight: 700; }
+
+/* DETAIL VIEW (after tapping Go) */
+#protoB .detail-view { display: none; flex-direction: column; gap: 14px; }
+#protoB .detail-view.show { display: flex; }
+#protoB .detail-header-row { display: flex; align-items: center; gap: 10px; }
+#protoB .back-lnk { font-size: 13px; color: #2E7D3A; cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 600; }
+#protoB .detail-village-lbl { font-size: 16px; font-weight: 700; color: #111; }
+#protoB .detail-dist-lbl { font-size: 12px; color: #aaa; }
+
+#protoB .todo-card { background: #fff; border: 1px solid #c8e6c9; border-radius: 10px; padding: 16px 18px; }
+#protoB .todo-title { font-size: 12.5px; font-weight: 700; color: #1b5e20; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+#protoB .todo-item { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 11px; }
+#protoB .todo-item:last-child { margin-bottom: 0; }
+#protoB .todo-num { width: 22px; height: 22px; border-radius: 50%; background: #2E7D3A; color: #fff; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+#protoB .todo-text { font-size: 13px; color: #333; line-height: 1.55; }
+#protoB .todo-text strong { font-weight: 700; color: #111; }
+
+#protoB .map-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 10px; overflow: hidden; }
+#protoB .map-label { font-size: 11px; font-weight: 600; color: #888; padding: 9px 14px; border-bottom: 1px solid #f0f0f0; letter-spacing: 0.3px; text-transform: uppercase; }
+
+#protoB .confirm-row { display: flex; gap: 10px; }
+#protoB .btn-confirm { flex: 2; background: #2E7D3A; color: #fff; border: none; padding: 13px; border-radius: 8px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+#protoB .btn-confirm:hover { background: #256430; }
+#protoB .btn-share { flex: 1; background: #fff; color: #2E7D3A; border: 1.5px solid #a5d6a7; padding: 13px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+#protoB .btn-share:hover { background: #f1f8f2; }
+
+/* SKIPPED CARD */
+#protoB .skipped-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 10px; padding: 16px 18px; }
+#protoB .skipped-title { font-size: 12px; font-weight: 600; color: #888; margin-bottom: 12px; }
+#protoB .skip-village-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f5f5f5; cursor: pointer; transition: background 0.1s; border-radius: 4px; padding-left: 6px; }
+#protoB .skip-village-row:last-child { border-bottom: none; }
+#protoB .skip-village-row:hover { background: #f7fdf7; }
+#protoB .svr-name { font-size: 13px; font-weight: 600; color: #111; }
+#protoB .svr-sub { font-size: 11px; color: #aaa; margin-top: 1px; }
+#protoB .svr-acres { font-size: 13px; font-weight: 700; color: #d84315; }
+#protoB .svr-arrow { color: #ccc; font-size: 16px; }
+
+/* ══════════════════════════════════════════
+   MUI DESIGN LANGUAGE PASS — IBM Plex Sans
+   Layered over existing styles to align
+   with BFC's MUI component library
+══════════════════════════════════════════ */
+
+/* ── Global typography ── */
+*, *::before, *::after {
+  font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+}
+
+/* ── MUI Elevation shadows ── */
+/* elevation 1 — cards, surfaces */
+.mcard,
+#protoC .focus-card,
+#protoB .stat-card,
+#protoB .skipped-card,
+#protoC .village-section,
+#protoC .plans-table-header {
+  box-shadow: 0px 2px 1px -1px rgba(0,0,0,0.12), 0px 1px 1px 0px rgba(0,0,0,0.08), 0px 1px 3px 0px rgba(0,0,0,0.07);
+  border: none !important;
+  border-radius: 4px !important;
+}
+/* elevation 2 — focus cards, top-action surfaces */
+#protoB .focus-card,
+#protoB .todo-card,
+#protoC .todo-card,
+#protoC .action-card,
+#protoC .shortfall {
+  box-shadow: 0px 3px 3px -2px rgba(0,0,0,0.12), 0px 3px 4px 0px rgba(0,0,0,0.07), 0px 1px 8px 0px rgba(0,0,0,0.06);
+  border-radius: 4px !important;
+}
+/* elevation 8 — modals, overlays */
+#protoC .modal {
+  box-shadow: 0px 5px 5px -3px rgba(0,0,0,0.2), 0px 8px 10px 1px rgba(0,0,0,0.14), 0px 3px 14px 2px rgba(0,0,0,0.12);
+  border-radius: 8px !important;
+}
+/* detail panel — elevation 16 */
+#protoC .detail-panel,
+#protoA .nudge-card {
+  box-shadow: -4px 0 20px rgba(0,0,0,0.14), -2px 0 6px rgba(0,0,0,0.08) !important;
+}
+
+/* ── MUI Button — Contained (Primary) ── */
+.btn-add, .btn-create,
+#protoA .btn-add-stop,
+#protoB .btn-go, #protoB .btn-confirm,
+#protoC .btn-primary, #protoC .modal-btn-primary,
+#protoC .btn-vcard-primary,
+#protoC .empty-cta, #protoC .btn-visit {
+  font-family: 'IBM Plex Sans', sans-serif !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  letter-spacing: 0.02857em;
+  border-radius: 4px !important;
+  text-transform: none;
+  box-shadow: 0px 3px 1px -2px rgba(0,0,0,0.2), 0px 2px 2px rgba(0,0,0,0.14), 0px 1px 5px rgba(0,0,0,0.12) !important;
+  transition: background-color 0.25s cubic-bezier(0.4,0,0.2,1), box-shadow 0.25s cubic-bezier(0.4,0,0.2,1) !important;
+}
+.btn-add:hover, .btn-create:hover,
+#protoA .btn-add-stop:hover,
+#protoB .btn-go:hover, #protoB .btn-confirm:hover,
+#protoC .btn-primary:hover, #protoC .modal-btn-primary:hover,
+#protoC .btn-vcard-primary:hover {
+  box-shadow: 0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px rgba(0,0,0,0.14), 0px 1px 10px rgba(0,0,0,0.12) !important;
+  filter: brightness(0.92);
+}
+
+/* ── MUI Button — Outlined ── */
+.btn-sm, #protoC .modal-btn-secondary,
+#protoA .btn-dismiss,
+#protoB .btn-skip, #protoB .btn-share,
+#protoC .btn-secondary, #protoC .btn-map,
+#protoC .btn-vcard-secondary {
+  font-family: 'IBM Plex Sans', sans-serif !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  letter-spacing: 0.02857em;
+  border-radius: 4px !important;
+  text-transform: none;
+  transition: background-color 0.2s cubic-bezier(0.4,0,0.2,1), border-color 0.2s !important;
+}
+
+/* ── MUI Chip ── */
+.chip, .nchip, .vcard-chip {
+  font-family: 'IBM Plex Sans', sans-serif !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  border-radius: 16px !important;
+  height: 28px;
+  line-height: 28px;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center;
+  vertical-align: middle;
+}
+
+/* ── MUI Chip — Status/Filled ── */
+.badge-active, .pl-status-active, .pl-status-upcoming, .pl-status-closed,
+.act-status, .flagged, .nudge-marker, .vcard-tag-top, .pl-badge-pre {
+  font-family: 'IBM Plex Sans', sans-serif !important;
+  font-weight: 500 !important;
+  border-radius: 16px !important;
+  letter-spacing: 0.01em;
+}
+
+/* ── MUI Typography scale (IBM Plex Sans) ── */
+/* Large headings */
+.plan-title, .plans-list-title, #protoB .greeting-text h2, .dp-village, .go-village {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+/* SubHeadings */
+.focus-title, .others-label, .breakdown-title, .nearby-title, .todo-title,
+#protoB .focus-label, #protoC .vcard-list-label {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* Village name — display size */
+#protoB .focus-village {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.go-village {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+#protoC .vcard-name {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/* Overline — MUI style */
+.go-label, #protoB .go-label-bar .go-label,
+.dp-map-title, .map-title, .mcard-label,
+#protoC .others-sort, #protoC .vcard-list-sort,
+#protoB .date-month, #protoB .stat-label,
+#protoC .tbl-footer {
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+/* Body — MUI body2 */
+.go-why, .vcard-reason, #protoB .focus-reason, .nudge-sub, .action-item,
+.dp-bd-hint, .dp-bd-label {
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+}
+/* Caption */
+.mcard-sub, .dp-dist, .dist-tag, .vdist, .vcard-meta, .other-sub,
+.shortfall-sub, .preseason-text, .prog-lbl {
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  color: rgba(0,0,0,0.55) !important;
+}
+
+/* ── MUI Table ── */
+#protoC thead th, #protoA .col-header span {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(0,0,0,0.55);
+  text-transform: none;
+}
+#protoC tbody td, #protoA .farmer-row > div {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+#protoC tbody tr:hover, #protoA .farmer-row:hover,
+#protoC .other-row:hover, #protoC .plan-list-row:hover {
+  background: rgba(46,125,58,0.04) !important;
+}
+#protoC tbody td, #protoC .other-row, #protoC .plan-list-row,
+#protoA .farmer-row {
+  border-bottom: 1px solid rgba(0,0,0,0.08) !important;
+}
+
+/* ── MUI Tabs ── */
+.tab, .ctab {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02857em;
+}
+.tab.active, .ctab.active {
+  font-weight: 600;
+}
+
+/* ── MUI Snackbar (Toast) ── */
+.toast {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  border-radius: 4px;
+  letter-spacing: 0.01em;
+}
+
+/* ── MUI TextField / Filter inputs ── */
+#protoA .filter-pill, #protoC .filter-pill-c, #protoC .filter-search,
+.filter-row input, .plans-table-header {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+}
+
+/* ── Sidebar ── */
+.sb-item, .sb-section {
+  font-family: 'IBM Plex Sans', sans-serif;
+  letter-spacing: 0.01em;
+}
+.sb-section {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.sb-item.active {
+  font-weight: 500;
+}
+
+/* ── Surface background ── */
+/* MUI uses #f5f5f5 for default background */
+#protoC .plan-body, #protoA .sched-body, #protoA .main,
+#protoB .main {
+  background: #f5f5f5;
+}
+#protoC .content, #protoB .brief-body {
+  background: #f5f5f5;
+}
+#protoC .plan-topbar, #protoA .sched-topbar,
+#protoC .tab-row, #protoA .filter-row {
+  background: #fff;
+}
+
+/* ── MUI-style hint/info bar ── */
+.hint-bar, #protoC .vcard-list-header, .others-header {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(0,0,0,0.55);
+  background: #fafafa;
+}
+
+/* ── Visit-created banner ── */
+#protoC .visit-banner {
+  border-radius: 4px !important;
+}
+
+/* ── Pre-season banner ── */
+#protoC .preseason-banner {
+  border-radius: 4px !important;
+}
+
+/* ── Empty state ── */
+#protoC .empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* ── Daily brief styling ── */
+#protoB .date-day {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+#protoB .stat-val {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+#protoB .fstat-val {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ── Switcher bar ── */
+.switcher {
+  font-family: 'IBM Plex Sans', sans-serif;
+}
+.sw-tab {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  font-size: 12px;
+}
+
+/* ── Topbar brand ── */
+.topbar-brand {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.topbar-center {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 400;
+}
+
+/* ── Mobile responsive ── */
+.mobile-backdrop { display: none; }
+
+@media (max-width: 768px) {
+  /* Switcher */
+  .switcher-label { display: none; }
+  .switcher-hint { display: none; }
+  .switcher-tabs { flex: 1; justify-content: center; gap: 2px; }
+  .sw-tab { padding: 4px 8px; font-size: 10.5px; }
+
+  /* Topbar */
+  .topbar-center { display: none; }
+  .topbar-brand { font-size: 14px; cursor: pointer; }
+
+  /* Sidebar overlay */
+  .sidebar {
+    position: fixed;
+    top: 90px; bottom: 0; left: 0;
+    z-index: 90;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 4px 0 20px rgba(0,0,0,0.25);
+    width: 220px;
+  }
+  body.mobile-menu-open .proto-screen.visible .sidebar {
+    transform: translateX(0);
+  }
+  /* Backdrop */
+  .mobile-backdrop {
+    position: fixed;
+    top: 90px; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 85;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  body.mobile-menu-open .mobile-backdrop {
+    display: block; opacity: 1; pointer-events: all;
+  }
+
+  /* Detail panel full width */
+  #protoC .detail-panel { width: 100% !important; }
+  #protoC .modal { width: 92%; max-width: 440px; }
+
+  /* Metric cards 2-col */
+  #protoC .metric-row { grid-template-columns: repeat(2,1fr); }
+  #protoB .status-row { grid-template-columns: repeat(2,1fr); }
+
+  /* Find farmers card body stacks */
+  #protoC .go-body, #protoB .go-body { flex-direction: column; }
+  #protoC .go-right, #protoB .go-right { flex-direction: row; align-self: stretch; }
+  #protoC .go-right .btn-visit, #protoC .go-right .btn-map,
+  #protoB .go-right .btn-visit, #protoB .go-right .btn-map { flex: 1; }
+
+  /* Focus card buttons */
+  #protoB .focus-actions { flex-direction: column; }
+  #protoB .confirm-row { flex-direction: column; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- SWITCHER -->
+<div class="switcher">
+  <span class="switcher-label">BFC — 3 Options for Ashwin</span>
+  <div class="switcher-tabs">
+    <button class="sw-tab active" id="sw-C" onclick="showProto('C')">Option 1 — Aggregation Plan</button>
+    <button class="sw-tab" id="sw-A" onclick="showProto('A')">Option 2 — Scheduling nudge</button>
+    <button class="sw-tab" id="sw-B" onclick="showProto('B')">Option 3 — Daily brief</button>
+  </div>
+  <span class="switcher-hint">Click rows, cards, and buttons to interact · Esc closes panels</span>
+</div>
+<div class="mobile-backdrop" onclick="closeMobileMenu()"></div>
+
+<!-- ══ PROTO A: SCHEDULING NUDGE ══ -->
+<div class="proto-screen" id="protoA">
+  <div class="topbar">
+    <div class="topbar-brand" onclick="toggleMobileMenu()" title="Toggle menu">
+      <svg width="20" height="16" fill="none" viewBox="0 0 20 16" style="cursor:pointer;flex-shrink:0;"><rect width="20" height="2.5" rx="1.25" fill="white"/><rect y="6.75" width="20" height="2.5" rx="1.25" fill="white"/><rect y="13.5" width="20" height="2.5" rx="1.25" fill="white"/></svg>
+      BiofuelCircle
+    </div>
+    <div class="topbar-center">
+      <svg width="12" height="14" viewBox="0 0 12 15" fill="#b8dfc0"><path d="M6 0C3.24 0 1 2.24 1 5c0 3.75 5 10 5 10s5-6.25 5-10c0-2.76-2.24-5-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>
+      Penugachiprolu Biomass Bank, Vijaywada
+    </div>
+    <div class="topbar-right"><div class="avatar">G</div></div>
+  </div>
+  <div class="body-layout">
+    <div class="sidebar">
+      <div class="sb-section">Master Data</div>
+      <div class="sb-item"><div class="sb-dot"></div>Agri-Partners</div>
+      <div class="sb-item"><div class="sb-dot"></div>Equipments</div>
+      <div class="sb-section">Operations</div>
+      <div class="sb-item"><div class="sb-dot"></div>Aggregation Plan</div>
+      <div class="sb-item active"><div class="sb-dot"></div>Scheduling</div>
+      <div class="sb-item"><div class="sb-dot"></div>Ledger</div>
+      <div class="sb-item"><div class="sb-dot"></div>Dashboard</div>
+      <div class="sb-section">Deliveries</div>
+      <div class="sb-item"><div class="sb-dot"></div>Inward</div>
+      <div class="sb-item"><div class="sb-dot"></div>Outward</div>
+    </div>
+
+    <div class="main">
+      <div class="sched-topbar">
+        <div class="sched-title">
+          Scheduling
+          <span class="today-pill">Today</span>
+          <span class="date-lbl">(28 Apr 2026)</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span style="font-size:11.5px; color:#aaa;">Total Agri-partners: 9</span>
+          <button class="btn-add">+ Add Schedule</button>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <div class="filter-pill">
+          <span>Plan (Product)</span>
+          <select><option># 279 — Paddy</option></select>
+        </div>
+        <div class="filter-pill">
+          <span>Activity</span>
+          <select><option>Select Activity</option></select>
+        </div>
+        <div class="filter-pill">
+          <span>Status</span>
+          <select><option>All</option></select>
+        </div>
+        <span style="font-size:11.5px;color:#aaa;margin-left:auto;">Click a farmer row to see nearby opportunity</span>
+      </div>
+
+      <!-- COLUMN HEADERS -->
+      <div class="nudge-info-bar">
+        <svg width="11" height="13" viewBox="0 0 12 15" fill="#f9a825"><path d="M6 0C3.24 0 1 2.24 1 5c0 3.75 5 10 5 10s5-6.25 5-10c0-2.76-2.24-5-5-5z"/></svg>
+        <span><strong>Nearby opportunity</strong> available for 3 of 5 farmers today — based on village proximity (under 10 km) and high missing acres</span>
+      </div>
+      <div class="col-header" style="padding-left:20px;">
+        <span>Agri-Partner</span>
+        <span>Slashing</span>
+        <span>Raking</span>
+        <span>Baling</span>
+        <span>Pickup</span>
+      </div>
+
+      <div class="sched-body" id="schedBody">
+
+        <div class="farmer-row has-nudge" onclick="showNudge(this,'K.ramu','Penuganchiprolu','Gummadidurru','9.7','633','274','Crop ready to harvest now — act this week')">
+          <div>
+            <div class="farmer-name">K.ramu</div>
+            <div class="farmer-phone">📞 9553455963</div>
+            <div class="farmer-loc">📍 Penuganchiprolu</div>
+            <div><span class="nudge-marker"><span class="nudge-dot"></span>Nearby opportunity</span></div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-completed">✓ Completed</span></div>
+            <div class="act-date">📅 20 Apr 2026</div>
+            <div class="act-person">M.Gopi · Rotary 6901</div>
+            <div class="act-person">15 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-completed">✓ Completed</span></div>
+            <div class="act-date">📅 25 Apr 2026</div>
+            <div class="act-person">Ramakrishna</div>
+            <div class="act-person">15 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-completed">✓ Completed</span></div>
+            <div class="act-date">📅 25 Apr 2026</div>
+            <div class="act-person">Sarvesh Mishra</div>
+            <div class="act-person">15 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Confirmed</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">15 acres</div>
+          </div>
+        </div>
+
+        <div class="farmer-row" onclick="showToast('No nearby onboarding opportunity for this farmer today')">
+          <div>
+            <div class="farmer-name">D.saidhulu</div>
+            <div class="farmer-phone">📞 9492559170</div>
+            <div class="farmer-loc">📍 Penuganchiprolu</div>
+            <div><span class="flagged">FLAGGED</span></div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-completed">✓ Completed</span></div>
+            <div class="act-date">📅 19 Apr 2026</div>
+            <div class="act-person">M.Gopi · Rotary 6901</div>
+            <div class="act-person">12 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Allocated</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">Kadiyla Naresh</div>
+            <div class="act-person">12 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Allocated</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">Ravi Kumar</div>
+            <div class="act-person">12 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-notready">Not Ready</span></div>
+          </div>
+        </div>
+
+        <div class="farmer-row has-nudge" onclick="showNudge(this,'K.Lakshmi Narayana','Makkapeta','Gummadidurru','9.7','633','274','Same harvest zone — efficient to combine visits')">
+          <div>
+            <div class="farmer-name">K.Lakshmi Narayana</div>
+            <div class="farmer-phone">📞 9666494714</div>
+            <div class="farmer-loc">📍 Makkapeta</div>
+            <div><span class="nudge-marker"><span class="nudge-dot"></span>Nearby opportunity</span></div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Allocated</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">Nagi REddy · Rotary 6637</div>
+            <div class="act-person">13 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-notready">Not Ready</span></div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-notready">Not Ready</span></div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-notready">Not Ready</span></div>
+          </div>
+        </div>
+
+        <div class="farmer-row" onclick="showToast('No nearby onboarding opportunity for this farmer today')">
+          <div>
+            <div class="farmer-name">Sanjevaya</div>
+            <div class="farmer-phone">📞 9963741160</div>
+            <div class="farmer-loc">📍 Penuganchiprolu</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-completed">✓ Completed</span></div>
+            <div class="act-date">📅 21 Apr 2026</div>
+            <div class="act-person">M.Gopi · Rotary 6635</div>
+            <div class="act-person">15 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-completed">✓ Completed</span></div>
+            <div class="act-date">📅 27 Apr 2026</div>
+            <div class="act-person">Ramakrishna</div>
+            <div class="act-person">11 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-completed">✓ Completed</span></div>
+            <div class="act-date">📅 27 Apr 2026</div>
+            <div class="act-person">Sarvesh Mishra</div>
+            <div class="act-person">11 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Confirmed</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">11 acres</div>
+          </div>
+        </div>
+
+        <div class="farmer-row has-nudge" onclick="showNudge(this,'K.Ashok','Penuganchiprolu','Anumanchipalle','16.3','488','695','Highest lost acres this season — worth the distance')">
+          <div>
+            <div class="farmer-name">K.Ashok</div>
+            <div class="farmer-phone">📞 9948116877</div>
+            <div class="farmer-loc">📍 Penuganchiprolu</div>
+            <div><span class="nudge-marker"><span class="nudge-dot"></span>Nearby opportunity</span></div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Allocated</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">M.Gopi · Rotary 6635</div>
+            <div class="act-person">10 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Allocated</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">Kadiyla Naresh</div>
+            <div class="act-person">10 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-allocated">Allocated</span></div>
+            <div class="act-date">📅 28 Apr 2026</div>
+            <div class="act-person">Sarvesh Mishra</div>
+            <div class="act-person">10 acres</div>
+          </div>
+          <div class="activity-block">
+            <div><span class="act-status status-notready">Not Ready</span></div>
+          </div>
+        </div>
+
+      </div><!-- end sched-body -->
+
+      <!-- SUCCESS BANNER -->
+      <div class="success-banner" id="successBanner">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#2E7D3A"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        <span class="success-text" id="successText">Onboarding visit added to today's schedule</span>
+      </div>
+
+      <!-- NUDGE OVERLAY -->
+      <div class="nudge-overlay" id="nudgeOverlay">
+        <div class="nudge-card">
+          <div class="nudge-handle"></div>
+          <button class="nudge-close" onclick="dismissNudge()">×</button>
+          <div class="nudge-body">
+            <div class="nudge-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="#f57f17"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+            </div>
+            <div class="nudge-content">
+              <div class="nudge-eyebrow">While you're in this area</div>
+              <div class="nudge-headline">
+                <span class="village-hl" id="nudgeVillage">—</span> is nearby — <span id="nudgeMissing">—</span> acres not registered
+              </div>
+              <div class="nudge-sub" id="nudgeSub">—</div>
+              <div class="nudge-chips" id="nudgeChips"></div>
+              <div class="nudge-actions">
+                <button class="btn-add-stop" onclick="addStop()">+ Add onboarding stop today</button>
+                <button class="btn-dismiss" onclick="dismissNudge()">Not now</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end main -->
+  </div>
+</div><!-- end protoA -->
+
+
+<!-- ══ PROTO B: DAILY BRIEF ══ -->
+<div class="proto-screen" id="protoB">
+  <div class="topbar">
+    <div class="topbar-brand" onclick="toggleMobileMenu()" title="Toggle menu">
+      <svg width="20" height="16" fill="none" viewBox="0 0 20 16" style="cursor:pointer;flex-shrink:0;"><rect width="20" height="2.5" rx="1.25" fill="white"/><rect y="6.75" width="20" height="2.5" rx="1.25" fill="white"/><rect y="13.5" width="20" height="2.5" rx="1.25" fill="white"/></svg>
+      BiofuelCircle
+    </div>
+    <div class="topbar-center">
+      <svg width="12" height="14" viewBox="0 0 12 15" fill="#b8dfc0"><path d="M6 0C3.24 0 1 2.24 1 5c0 3.75 5 10 5 10s5-6.25 5-10c0-2.76-2.24-5-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>
+      Penugachiprolu Biomass Bank, Vijaywada
+    </div>
+    <div class="topbar-right"><div class="avatar">G</div></div>
+  </div>
+
+  <div class="body-layout">
+    <div class="sidebar">
+      <div class="sb-section">Master Data</div>
+      <div class="sb-item"><div class="sb-dot"></div>Agri-Partners</div>
+      <div class="sb-item"><div class="sb-dot"></div>Equipments</div>
+      <div class="sb-section">Operations</div>
+      <div class="sb-item"><div class="sb-dot"></div>Aggregation Plan</div>
+      <div class="sb-item active"><div class="sb-dot"></div>Today's Brief</div>
+      <div class="sb-item"><div class="sb-dot"></div>Scheduling</div>
+      <div class="sb-item"><div class="sb-dot"></div>Ledger</div>
+      <div class="sb-section">Deliveries</div>
+      <div class="sb-item"><div class="sb-dot"></div>Inward</div>
+      <div class="sb-item"><div class="sb-dot"></div>Outward</div>
+    </div>
+
+    <div class="main">
+      <div class="brief-body" id="briefMain">
+
+        <!-- DEFAULT VIEW -->
+        <div id="briefDefault">
+          <div class="greeting">
+            <div class="greeting-text">
+              <h2>Good morning, Girish</h2>
+              <p>Tuesday, 28 April 2026 · Penugachiprolu Rabi 2026 — Paddy</p>
+            </div>
+            <div class="date-badge">
+              <div class="date-day">28</div>
+              <div class="date-month">Apr 2026</div>
+            </div>
+          </div>
+
+          <div class="status-row">
+            <div class="stat-card">
+              <div class="stat-label">Plan progress</div>
+              <div class="stat-val" style="color:#c62828;">16.5%</div>
+              <div class="stat-sub">2,238 / 15,825 acres</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Days left in season</div>
+              <div class="stat-val" style="color:#f57c00;">33</div>
+              <div class="stat-sub">Deadline: 31 May</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Scheduled today</div>
+              <div class="stat-val" style="color:#2E7D3A;">9</div>
+              <div class="stat-sub">Agri-partners</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="focus-label">
+              <svg width="12" height="14" viewBox="0 0 12 15" fill="#f57f17"><path d="M6 0C3.24 0 1 2.24 1 5c0 3.75 5 10 5 10s5-6.25 5-10c0-2.76-2.24-5-5-5z"/></svg>
+              Today's onboarding focus
+            </div>
+            <div class="focus-card">
+              <div class="focus-urgency-bar"></div>
+              <div class="focus-card-body">
+                <div class="focus-village">Gummadidurru</div>
+                <div class="focus-dist">
+                  <svg width="11" height="13" viewBox="0 0 12 15" fill="#aaa"><path d="M6 0C3.24 0 1 2.24 1 5c0 3.75 5 10 5 10s5-6.25 5-10c0-2.76-2.24-5-5-5z"/></svg>
+                  9.7 km from your bank
+                </div>
+                <div class="focus-reason">
+                  This village has <span class="acc">633 acres of paddy</span> that are not on the platform yet.
+                  The crop is <span class="grn">ready to harvest now.</span>
+                  If these farmers are not registered this week, <span class="bold">the opportunity is gone for this season.</span>
+                </div>
+              </div>
+              <div class="focus-stats">
+                <div class="fstat">
+                  <div class="fstat-val red">633</div>
+                  <div class="fstat-label">Acres not registered</div>
+                </div>
+                <div class="fstat">
+                  <div class="fstat-val green">Ready now</div>
+                  <div class="fstat-label">Crop harvest stage</div>
+                </div>
+                <div class="fstat">
+                  <div class="fstat-val gray">274</div>
+                  <div class="fstat-label">Acres lost already</div>
+                </div>
+              </div>
+              <div class="focus-actions">
+                <button class="btn-go" onclick="showBriefDetail()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                  I'll go today
+                </button>
+                <button class="btn-skip" onclick="skipVillage()">Skip →</button>
+              </div>
+
+              <div class="why-link-wrap">
+                <button class="why-link" onclick="toggleWhy()">
+                  Why Gummadidurru?
+                  <span class="why-arrow" id="whyArrow">▾</span>
+                </button>
+              </div>
+
+              <div class="why-panel" id="whyPanel">
+                <div class="why-inner">
+                  <div class="why-intro">
+                    The system looked at <strong>5 candidate villages</strong> for today and picked Gummadidurru. Here's how the others compared:
+                  </div>
+                  <div class="why-table">
+                    <div class="why-thead">
+                      <span>Village</span>
+                      <span class="r">Missing</span>
+                      <span class="r">Distance</span>
+                      <span class="r">Crop Ready</span>
+                      <span class="r">Lost</span>
+                    </div>
+                    <div class="why-row winner">
+                      <div class="why-vname"><span class="why-star">★</span>Gummadidurru</div>
+                      <div class="why-cell miss">633 ac</div>
+                      <div class="why-cell dist">9.7 km</div>
+                      <div class="why-cell ready-yes">Yes</div>
+                      <div class="why-cell lost">274 ac</div>
+                    </div>
+                    <div class="why-row">
+                      <div class="why-vname">Magallu</div>
+                      <div class="why-cell miss">652 ac</div>
+                      <div class="why-cell dist">13.9 km</div>
+                      <div class="why-cell ready-no">Partial</div>
+                      <div class="why-cell lost">89 ac</div>
+                    </div>
+                    <div class="why-row">
+                      <div class="why-vname">Anigandlapadu</div>
+                      <div class="why-cell miss">621 ac</div>
+                      <div class="why-cell dist">8.3 km</div>
+                      <div class="why-cell ready-yes">Yes</div>
+                      <div class="why-cell lost">159 ac</div>
+                    </div>
+                    <div class="why-row">
+                      <div class="why-vname">Penuganchiprolu</div>
+                      <div class="why-cell miss">510 ac</div>
+                      <div class="why-cell dist">2.4 km</div>
+                      <div class="why-cell ready-yes">Yes</div>
+                      <div class="why-cell lost">345 ac</div>
+                    </div>
+                    <div class="why-row">
+                      <div class="why-vname">Anumanchipalle</div>
+                      <div class="why-cell miss">488 ac</div>
+                      <div class="why-cell dist">16.3 km</div>
+                      <div class="why-cell ready-no">Partial</div>
+                      <div class="why-cell lost">695 ac</div>
+                    </div>
+                  </div>
+                  <div class="why-pick-reason">
+                    <div class="why-pick-title">Why Gummadidurru won</div>
+                    <div class="why-pick-text">
+                      <strong>High missing acres + crop ready now + reasonable distance.</strong>
+                      Magallu has slightly more missing acres but the crop isn't fully ready and it's farther.
+                      Penuganchiprolu is closer but already has 545 acres registered — less impact.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DETAIL VIEW (after tapping Go) -->
+        <div class="detail-view" id="briefDetail">
+          <div class="detail-header-row">
+            <span class="back-lnk" onclick="backToBrief()">← Back</span>
+            <div>
+              <div class="detail-village-lbl">Gummadidurru</div>
+              <div class="detail-dist-lbl">9.7 km from bank · Paddy ready to harvest</div>
+            </div>
+          </div>
+
+          <div class="map-card">
+            <div class="map-label">Village location</div>
+            <svg width="100%" height="180" viewBox="0 0 520 180" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="130" cy="90" r="55" fill="none" stroke="#c8e6c9" stroke-width="0.8" stroke-dasharray="5,3"/>
+              <circle cx="130" cy="90" r="90" fill="none" stroke="#c8e6c9" stroke-width="0.8" stroke-dasharray="5,3"/>
+              <text x="184" y="86" font-size="8.5" fill="#aaa">5km</text>
+              <text x="219" y="86" font-size="8.5" fill="#aaa">10km</text>
+              <line x1="130" y1="90" x2="255" y2="50" stroke="#a5d6a7" stroke-width="1.3" stroke-dasharray="6,4"/>
+              <circle cx="130" cy="90" r="15" fill="#2E7D3A"/>
+              <text x="130" y="94" text-anchor="middle" font-size="8" fill="white" font-weight="700">BANK</text>
+              <circle cx="255" cy="50" r="20" fill="#e53935" opacity="0.15"/>
+              <circle cx="255" cy="50" r="11" fill="#e53935"/>
+              <circle cx="255" cy="50" r="11" fill="none" stroke="white" stroke-width="1.5"/>
+              <text x="255" y="54" text-anchor="middle" font-size="7.5" fill="white" font-weight="700">V</text>
+              <text x="272" y="44" font-size="11" fill="#111" font-weight="700">Gummadidurru</text>
+              <text x="272" y="58" font-size="9.5" fill="#888">9.7 km away</text>
+              <rect x="340" y="25" width="165" height="70" rx="6" fill="white" stroke="#eee" stroke-width="0.8"/>
+              <text x="350" y="41" font-size="9" fill="#999" font-weight="600">ACRES AT VILLAGE</text>
+              <rect x="350" y="47" width="30" height="8" rx="3" fill="#2E7D3A"/>
+              <rect x="383" y="47" width="60" height="8" rx="3" fill="#e53935" opacity="0.75"/>
+              <text x="350" y="68" font-size="8.5" fill="#2E7D3A" font-weight="600">51 registered</text>
+              <text x="383" y="68" font-size="8.5" fill="#c62828" font-weight="600">633 missing</text>
+              <text x="350" y="82" font-size="8" fill="#bbb">274 already lost this season</text>
+            </svg>
+          </div>
+
+          <div class="todo-card">
+            <div class="todo-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#1b5e20"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+              What to do when you get there
+            </div>
+            <div class="todo-item"><div class="todo-num">1</div><div class="todo-text">Go to <strong>Gummadidurru village</strong> and speak to farmers with paddy fields. Ask if they're interested in selling biomass.</div></div>
+            <div class="todo-item"><div class="todo-num">2</div><div class="todo-text">Collect their <strong>name, phone number, and acreage</strong> on the spot and register as Agri-Partner.</div></div>
+            <div class="todo-item"><div class="todo-num">3</div><div class="todo-text">Target: register at least <strong>190 acres</strong> in this visit (30% of the missing total).</div></div>
+            <div class="todo-item"><div class="todo-num">4</div><div class="todo-text">If a farmer is interested but needs time, create a <strong>shadow profile</strong> and follow up within 3 days.</div></div>
+          </div>
+
+          <div class="confirm-row">
+            <button class="btn-confirm" onclick="showToast('Visit confirmed — added to your schedule')">Confirm visit</button>
+            <button class="btn-share" onclick="showToast('Shared to your team on WhatsApp')">Share with team</button>
+          </div>
+        </div>
+
+        <!-- SKIPPED VIEW -->
+        <div id="skippedView" style="display:none;">
+          <div class="greeting">
+            <div class="greeting-text">
+              <h2>Skipped Gummadidurru</h2>
+              <p>Here are the next best options for today</p>
+            </div>
+          </div>
+          <div class="skipped-card">
+            <div class="skipped-title">Other villages to visit — sorted by missing acres</div>
+            <div class="skip-village-row" onclick="showToast('Magallu selected as today\'s focus')">
+              <div><div class="svr-name">Magallu</div><div class="svr-sub">13.9 km · 0 farmers registered yet</div></div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="svr-acres">652 acres</div>
+                <div class="svr-arrow">›</div>
+              </div>
+            </div>
+            <div class="skip-village-row" onclick="showToast('Anigandlapadu selected as today\'s focus')">
+              <div><div class="svr-name">Anigandlapadu</div><div class="svr-sub">8.3 km · 78 acres registered</div></div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="svr-acres">621 acres</div>
+                <div class="svr-arrow">›</div>
+              </div>
+            </div>
+            <div class="skip-village-row" onclick="showToast('Penuganchiprolu selected as today\'s focus')">
+              <div><div class="svr-name">Penuganchiprolu</div><div class="svr-sub">2.4 km · 545 acres registered</div></div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="svr-acres">510 acres</div>
+                <div class="svr-arrow">›</div>
+              </div>
+            </div>
+            <div class="skip-village-row" onclick="showToast('Anumanchipalle selected as today\'s focus')">
+              <div><div class="svr-name">Anumanchipalle</div><div class="svr-sub">16.3 km · 488 acres registered</div></div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="svr-acres">488 acres</div>
+                <div class="svr-arrow">›</div>
+              </div>
+            </div>
+          </div>
+          <button onclick="backToBrief()" style="background:#fff;border:1px solid #ddd;padding:10px 20px;border-radius:7px;font-size:13px;cursor:pointer;color:#666;">← Back to today's brief</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div><!-- end protoB -->
+
+<!-- ══ PROTO C: AGGREGATION PLAN ══ -->
+<div class="proto-screen visible" id="protoC">
+  <div class="topbar">
+    <div class="topbar-brand" onclick="toggleMobileMenu()" title="Toggle menu">
+      <svg width="20" height="16" fill="none" viewBox="0 0 20 16" style="cursor:pointer;flex-shrink:0;"><rect width="20" height="2.5" rx="1.25" fill="white"/><rect y="6.75" width="20" height="2.5" rx="1.25" fill="white"/><rect y="13.5" width="20" height="2.5" rx="1.25" fill="white"/></svg>
+      BiofuelCircle
+    </div>
+    <div class="topbar-center">
+      <svg width="12" height="14" viewBox="0 0 12 15" fill="#b8dfc0"><path d="M6 0C3.24 0 1 2.24 1 5c0 3.75 5 10 5 10s5-6.25 5-10c0-2.76-2.24-5-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>
+      Penugachiprolu Biomass Bank, Vijaywada
+    </div>
+    <div class="topbar-right"><div class="avatar">G</div></div>
+  </div>
+  <div class="body-layout">
+    <div class="sidebar">
+      <div class="sb-section">Master Data</div>
+      <div class="sb-item"><div class="sb-dot"></div>Agri-Partners</div>
+      <div class="sb-item"><div class="sb-dot"></div>Equipments</div>
+      <div class="sb-section">Operations</div>
+      <div class="sb-item active"><div class="sb-dot"></div>Aggregation Plan</div>
+      <div class="sb-item"><div class="sb-dot"></div>Scheduling</div>
+      <div class="sb-item"><div class="sb-dot"></div>Ledger</div>
+      <div class="sb-item"><div class="sb-dot"></div>Dashboard</div>
+      <div class="sb-section">Deliveries</div>
+      <div class="sb-item"><div class="sb-dot"></div>Inward</div>
+      <div class="sb-item"><div class="sb-dot"></div>Outward</div>
+    </div>
+
+    <div class="main">
+
+      <!-- PLANS LIST VIEW -->
+      <div class="plan-body" id="plansListView" style="display:none;">
+        <div class="plans-list-wrap">
+          <div class="plans-list-header">
+            <div class="plans-list-title">Aggregation Plan</div>
+            <button class="btn-create" onclick="showToast('Create plan flow — not in prototype scope')">+ Create Aggregation Plan</button>
+          </div>
+          <div class="filters-row">
+            <div class="filter-pill-c">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="#888"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+              <span>All Status</span>
+              <span style="color:#bbb;font-size:9px;">▾</span>
+            </div>
+            <div class="filter-search">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="#bbb"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+              <span>Plan Id, Name</span>
+            </div>
+            <span class="total-plans">Total Plans: 3</span>
+          </div>
+          <div class="plans-table-header">
+            <span>Plan Name / Plan ID</span>
+            <span>Target Quantity / Product</span>
+            <span>Start / End Date</span>
+            <span>Activities</span>
+            <span>Status</span>
+          </div>
+
+          <div class="plan-list-row" onclick="openPlan('rabi-paddy')">
+            <div>
+              <div class="pl-name">Penugachiprolu Rabi 2026 — Paddy</div>
+              <div class="pl-id">279</div>
+            </div>
+            <div>
+              <div class="pl-target">2,750.00 MT</div>
+              <div class="pl-product">Paddy / Rice Straw</div>
+            </div>
+            <div>
+              <div class="pl-date">21 Mar 2026</div>
+              <div class="pl-date-end">31 May 2026</div>
+            </div>
+            <div class="pl-activities">🏷 Slashing · Raking<br>🏷 Baling · Pickup</div>
+            <div><span class="pl-status-active">ACTIVE</span></div>
+          </div>
+
+          <div class="plan-list-row" onclick="showToast('Closed plan — not in prototype scope')">
+            <div>
+              <div class="pl-name">Penugachiprolu Rabi 2026 — Maize</div>
+              <div class="pl-id">278</div>
+            </div>
+            <div>
+              <div class="pl-target">2,000.00 MT</div>
+              <div class="pl-product">Maize</div>
+            </div>
+            <div>
+              <div class="pl-date">21 Mar 2026</div>
+              <div class="pl-date-end">31 May 2026</div>
+            </div>
+            <div class="pl-activities">🏷 Slashing · Raking<br>🏷 Baling · Pickup</div>
+            <div><span class="pl-status-closed">CLOSED</span></div>
+          </div>
+
+          <div class="plan-list-row" onclick="openPlan('kharif-paddy')">
+            <div>
+              <div class="pl-name">Penugachiprolu Kharif 2026 — Paddy<span class="pl-badge-pre">PRE-SEASON</span></div>
+              <div class="pl-id">281</div>
+            </div>
+            <div>
+              <div class="pl-target">5,000.00 MT</div>
+              <div class="pl-product">Paddy / Rice Straw</div>
+            </div>
+            <div>
+              <div class="pl-date">15 Jul 2026</div>
+              <div class="pl-date-end">30 Sep 2026</div>
+            </div>
+            <div class="pl-activities">🏷 Slashing · Raking<br>🏷 Baling · Pickup</div>
+            <div><span class="pl-status-upcoming">UPCOMING</span></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- PLAN DETAIL VIEW -->
+      <div class="plan-body" id="planDetailView">
+
+        <div class="plan-topbar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="back-btn" onclick="showPlansList()" title="Back to plans list">&#8592;</span>
+            <span class="plan-id" id="cPlanId">PLAN ID: 279</span>
+            <span class="badge-active" id="cPlanStatus">ACTIVE</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-sm">Mark as Closed</button>
+            <button class="btn-sm">Edit</button>
+          </div>
+        </div>
+
+        <div class="plan-title" id="cPlanTitle">Penugachiprolu Rabi 2026 — Paddy</div>
+
+        <div class="metric-row">
+          <div class="mcard"><div class="mcard-label">Plan Duration</div><div class="mcard-val" id="cPlanDuration">71 Days</div><div class="mcard-sub" id="cPlanDates">21 Mar → 31 May</div></div>
+          <div class="mcard"><div class="mcard-label">Target Quantity</div><div class="mcard-val" id="cPlanTarget">2,750 mt</div></div>
+          <div class="mcard"><div class="mcard-label">Product</div><div class="mcard-val" id="cPlanProduct">Paddy</div></div>
+          <div class="mcard"><div class="mcard-label" id="cMetric4Label">Active Deals</div><div class="mcard-val" id="cMetric4Val">14</div></div>
+        </div>
+
+        <div class="tab-row">
+          <div class="ctab active">Planning</div>
+          <div class="ctab" onclick="showToast('Execution view — not in prototype scope')">Execution</div>
+          <div class="ctab" onclick="showToast('History view — not in prototype scope')">History</div>
+        </div>
+
+        <div class="content">
+
+          <div class="visit-banner" id="visitBanner">
+            <div class="visit-banner-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            </div>
+            <div class="visit-banner-text">
+              <strong>Visit task created</strong> for <span id="vbVillage">—</span> on <span id="vbDate">—</span> · 6 farmers pre-filled
+            </div>
+            <button class="visit-banner-link" onclick="showToast('Switch to Scheduling tab to view (not in prototype)')">View in Scheduling →</button>
+            <button class="visit-banner-close" onclick="document.getElementById('visitBanner').classList.remove('show')">×</button>
+          </div>
+
+          <div class="preseason-banner" id="preseasonBanner" style="display:none;">
+            <div class="preseason-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+            </div>
+            <div class="preseason-text">
+              <strong>Pre-season planning window.</strong>
+              Harvest begins in 10–14 weeks. Use this time to onboard farmers in target villages — by the time crop is ready, you want them on the platform.
+            </div>
+          </div>
+
+          <div class="shortfall">
+            <div class="shortfall-top">
+              <div class="shortfall-label" id="cShortfallLabel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="#c62828"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                <span id="cShortfallText">Critical shortfall: 13,587 acres still needed</span>
+              </div>
+              <div class="shortfall-pct" id="cShortfallPct">16.5% land secured</div>
+            </div>
+            <div class="shortfall-sub" id="cShortfallSub">Approximately 1,450 more farmers needed to secure remaining land</div>
+            <div class="prog"><div class="prog-fill" id="cProgFill" style="width:16.5%"></div></div>
+            <div class="prog-lbl" id="cProgLbl">Land progress: 2,238 / 15,825 acres</div>
+          </div>
+
+          <div class="action-card" id="cActionCard">
+            <div class="action-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#c62828"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+              Agri-Partner onboarding
+            </div>
+            <div class="action-item" id="cAction1">• 24 interests received. Collect acreage info → <a class="action-link" onclick="showToast('Acreage request flow — not in prototype scope')">Request Acreage Info</a></div>
+            <div class="action-item" id="cAction2">• 4 farmer records with flagged locations → <a class="action-link" onclick="showToast('Records correction flow — not in prototype scope')">Get Records Corrected</a></div>
+            <div class="action-item" id="cAction3">• Follow up with 71 farmers for missing bank details → <a class="action-link" onclick="showToast('Bank details flow — not in prototype scope')">Collect Missing Bank Details</a></div>
+          </div>
+
+          <!-- WHERE TO FOCUS -->
+          <div class="focus-card">
+            <div class="focus-header">
+              <div class="focus-title">Where to focus</div>
+              <div class="toggle">
+                <button class="tog-btn active" id="c-btn-h" onclick="cSwitchMode('harvest')">Ready to harvest</button>
+                <button class="tog-btn" id="c-btn-o" onclick="cSwitchMode('onboard')">Find farmers</button>
+              </div>
+            </div>
+
+            <!-- HARVEST -->
+            <div id="c-harvest">
+              <!-- Kharif empty state -->
+              <div id="c-harvest-empty" style="display:none;">
+                <div class="empty-harvest">
+                  <div class="empty-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="#aaa"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7v-5z"/></svg>
+                  </div>
+                  <div class="empty-title">No crop ready yet — season starts in July</div>
+                  <div class="empty-sub">
+                    Kharif harvest begins around 15 July 2026. Until then, focus on onboarding farmers in target villages — switch to <strong>Find farmers</strong> to see where to start.
+                  </div>
+                  <button class="empty-cta" onclick="cSwitchMode('onboard')">Go to Find farmers →</button>
+                </div>
+              </div>
+              <!-- Rabi (active) harvest table -->
+              <div id="c-harvest-rabi">
+              <div class="hint-bar">Villages with paddy ready to harvest now. Crop expires in 7–8 days — schedule these first.</div>
+              <table>
+                <thead><tr>
+                  <th>Village</th><th class="r">Ready now (acres)</th><th class="r">On platform</th><th class="r">Urgency</th>
+                </tr></thead>
+                <tbody>
+                  <tr onclick="cOpenDetail(this,'harvest','Penuganchiprolu','2.4 km from bank',699,545,345,'high')">
+                    <td><div class="vname">Penuganchiprolu</div><div class="vdist">2.4 km away</div></td>
+                    <td class="r"><div class="abig">699</div><div class="asub">acres ready</div></td>
+                    <td class="r"><div class="abig">545</div><div class="asub">onboarded</div></td>
+                    <td class="r"><div class="ubar"><div class="ubar-fill" style="width:100%;background:#e53935"></div></div></td>
+                  </tr>
+                  <tr onclick="cOpenDetail(this,'harvest','Anigandlapadu','8.3 km from bank',531,78,159,'high')">
+                    <td><div class="vname">Anigandlapadu</div><div class="vdist">8.3 km away</div></td>
+                    <td class="r"><div class="abig">531</div><div class="asub">acres ready</div></td>
+                    <td class="r"><div class="abig">78</div><div class="asub">onboarded</div></td>
+                    <td class="r"><div class="ubar"><div class="ubar-fill" style="width:88%;background:#e53935"></div></div></td>
+                  </tr>
+                  <tr onclick="cOpenDetail(this,'harvest','Gummadidurru','9.7 km from bank',506,51,274,'high')">
+                    <td><div class="vname">Gummadidurru</div><div class="vdist">9.7 km away</div></td>
+                    <td class="r"><div class="abig">506</div><div class="asub">acres ready</div></td>
+                    <td class="r"><div class="abig">51</div><div class="asub">onboarded</div></td>
+                    <td class="r"><div class="ubar"><div class="ubar-fill" style="width:78%;background:#f57c00"></div></div></td>
+                  </tr>
+                  <tr onclick="cOpenDetail(this,'harvest','Anumanchipalle','16.3 km from bank',596,488,695,'med')">
+                    <td><div class="vname">Anumanchipalle</div><div class="vdist">16.3 km away</div></td>
+                    <td class="r"><div class="abig">596</div><div class="asub">acres ready</div></td>
+                    <td class="r"><div class="abig">488</div><div class="asub">onboarded</div></td>
+                    <td class="r"><div class="ubar"><div class="ubar-fill" style="width:65%;background:#f57c00"></div></div></td>
+                  </tr>
+                  <tr onclick="cOpenDetail(this,'harvest','Magallu','13.9 km from bank',411,0,89,'med')">
+                    <td><div class="vname">Magallu</div><div class="vdist">13.9 km away</div></td>
+                    <td class="r"><div class="abig">411</div><div class="asub">acres ready</div></td>
+                    <td class="r"><div class="abig">0</div><div class="asub">onboarded</div></td>
+                    <td class="r"><div class="ubar"><div class="ubar-fill" style="width:50%;background:#388e3c"></div></div></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="tbl-footer">Top 5 by harvest readiness · Tap a row to see details</div>
+              </div><!-- end c-harvest-rabi -->
+            </div>
+
+            <!-- FIND FARMERS -->
+            <div id="c-onboard" style="display:none;">
+
+              <!-- Rabi (in-season) find farmers view -->
+              <div id="c-onboard-rabi">
+              <div class="go-banner">
+                <div class="go-label-bar">
+                  <svg width="13" height="15" viewBox="0 0 12 15" fill="#5d4000"><path d="M6 0C3.24 0 1 2.24 1 5c0 3.75 5 10 5 10s5-6.25 5-10c0-2.76-2.24-5-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>
+                  <span class="go-label">Your next onboarding visit</span>
+                </div>
+                <div class="go-body">
+                  <div class="go-left">
+                    <div class="go-village">Gummadidurru</div>
+                    <div class="go-dist">9.7 km from your bank</div>
+                    <div class="go-why">This village has <span class="acc">633 acres of paddy</span> not yet on your platform. The crop is <span class="grn">ready to harvest now</span> — if these farmers are not registered soon, this opportunity will be lost for the season.</div>
+                    <div class="go-chips">
+                      <span class="chip chip-o">633 acres not registered</span>
+                      <span class="chip chip-g">Paddy ready to harvest</span>
+                      <span class="chip chip-gray">274 acres already lost</span>
+                    </div>
+                  </div>
+                  <div class="go-right">
+                    <button class="btn-visit" onclick="cOpenDetail(null,'onboard','Gummadidurru','9.7 km from bank',633,51,274,'high')">See details</button>
+                    <button class="btn-map" onclick="cOpenDetail(null,'onboard','Gummadidurru','9.7 km from bank',633,51,274,'high')">View on map</button>
+                  </div>
+                </div>
+                <div class="why-link-wrap-c">
+                  <button class="why-link-c" onclick="toggleWhyC()">
+                    Why Gummadidurru?
+                    <span class="why-arrow-c" id="whyArrowC">▾</span>
+                  </button>
+                </div>
+                <div class="why-panel-c" id="whyPanelC">
+                  <div class="why-inner-c">
+                    <div class="why-intro-c">
+                      The system looked at <strong>5 candidate villages</strong> in your area and picked Gummadidurru. Here's how the others compared:
+                    </div>
+                    <div class="why-table-c">
+                      <div class="why-thead-c">
+                        <span>Village</span>
+                        <span class="r">Missing</span>
+                        <span class="r">Distance</span>
+                        <span class="r">Crop Ready</span>
+                        <span class="r">Lost</span>
+                      </div>
+                      <div class="why-row-c winner">
+                        <div class="why-vname-c"><span class="why-star-c">★</span>Gummadidurru</div>
+                        <div class="why-cell-c miss">633 ac</div>
+                        <div class="why-cell-c dist">9.7 km</div>
+                        <div class="why-cell-c ready-yes">Yes</div>
+                        <div class="why-cell-c lost">274 ac</div>
+                      </div>
+                      <div class="why-row-c">
+                        <div class="why-vname-c">Magallu</div>
+                        <div class="why-cell-c miss">652 ac</div>
+                        <div class="why-cell-c dist">13.9 km</div>
+                        <div class="why-cell-c ready-no">Partial</div>
+                        <div class="why-cell-c lost">89 ac</div>
+                      </div>
+                      <div class="why-row-c">
+                        <div class="why-vname-c">Anigandlapadu</div>
+                        <div class="why-cell-c miss">621 ac</div>
+                        <div class="why-cell-c dist">8.3 km</div>
+                        <div class="why-cell-c ready-yes">Yes</div>
+                        <div class="why-cell-c lost">159 ac</div>
+                      </div>
+                      <div class="why-row-c">
+                        <div class="why-vname-c">Penuganchiprolu</div>
+                        <div class="why-cell-c miss">510 ac</div>
+                        <div class="why-cell-c dist">2.4 km</div>
+                        <div class="why-cell-c ready-yes">Yes</div>
+                        <div class="why-cell-c lost">345 ac</div>
+                      </div>
+                      <div class="why-row-c">
+                        <div class="why-vname-c">Anumanchipalle</div>
+                        <div class="why-cell-c miss">488 ac</div>
+                        <div class="why-cell-c dist">16.3 km</div>
+                        <div class="why-cell-c ready-no">Partial</div>
+                        <div class="why-cell-c lost">695 ac</div>
+                      </div>
+                    </div>
+                    <div class="why-pick-reason-c">
+                      <div class="why-pick-title-c">Why Gummadidurru won</div>
+                      <div class="why-pick-text-c">
+                        <strong>High missing acres + crop ready now + reasonable distance.</strong>
+                        Magallu has slightly more missing acres but the crop isn't fully ready and it's farther.
+                        Penuganchiprolu is closer but already has 545 acres registered — less impact.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="others-header">
+                <span class="others-label">Other villages to visit</span>
+                <span class="others-sort">Sorted by acres not registered</span>
+              </div>
+              <div class="other-row" onclick="cOpenDetail(this,'onboard','Magallu','13.9 km from bank',652,0,89,'high')">
+                <div class="c-rank">2</div><div class="oinfo"><div class="oname">Magallu</div><div class="osub">13.9 km · 0 acres registered</div></div>
+                <div class="mini-bar"><div class="mini-fill" style="width:100%"></div></div>
+                <div class="onums"><div class="omiss">652 acres</div><div class="olost">89 ac lost</div></div>
+              </div>
+              <div class="other-row" onclick="cOpenDetail(this,'onboard','Anigandlapadu','8.3 km from bank',621,78,159,'high')">
+                <div class="c-rank">3</div><div class="oinfo"><div class="oname">Anigandlapadu</div><div class="osub">8.3 km · 78 acres registered</div></div>
+                <div class="mini-bar"><div class="mini-fill" style="width:97%"></div></div>
+                <div class="onums"><div class="omiss">621 acres</div><div class="olost">159 ac lost</div></div>
+              </div>
+              <div class="other-row" onclick="cOpenDetail(this,'onboard','Penuganchiprolu','2.4 km from bank',510,545,345,'med')">
+                <div class="c-rank">4</div><div class="oinfo"><div class="oname">Penuganchiprolu</div><div class="osub">2.4 km · 545 acres registered</div></div>
+                <div class="mini-bar"><div class="mini-fill" style="width:80%"></div></div>
+                <div class="onums"><div class="omiss">510 acres</div><div class="olost">345 ac lost</div></div>
+              </div>
+              <div class="other-row" onclick="cOpenDetail(this,'onboard','Anumanchipalle','16.3 km from bank',488,488,695,'med')">
+                <div class="c-rank">5</div><div class="oinfo"><div class="oname">Anumanchipalle</div><div class="osub">16.3 km · 488 acres registered</div></div>
+                <div class="mini-bar"><div class="mini-fill" style="width:77%"></div></div>
+                <div class="onums"><div class="omiss">488 acres</div><div class="olost">695 ac lost</div></div>
+              </div>
+              <div class="tbl-footer">"Already lost" = paddy harvested this season without BFC · Tap any row for details</div>
+              </div><!-- end c-onboard-rabi -->
+
+              <!-- Kharif (pre-season) find farmers view -->
+              <div id="c-onboard-kharif" style="display:none;">
+                <div class="village-cards-wrap">
+                  <div class="vcard-list-header">
+                    <span class="vcard-list-label">Top 5 villages to onboard for Kharif 2026</span>
+                    <span class="vcard-list-sort">Sorted by potential acres &amp; harvest window</span>
+                  </div>
+
+                  <div class="vcard" onclick="cOpenDetail(null,'kharif','Gummadidurru','9.7 km from bank',633,51,0,'kharif')">
+                    <div class="vcard-rank-badge top">1</div>
+                    <div class="vcard-content">
+                      <div class="vcard-top-row">
+                        <div class="vcard-name-block">
+                          <div class="vcard-name-row">
+                            <div class="vcard-name">Gummadidurru</div>
+                            <span class="vcard-tag-top">TOP PICK</span>
+                          </div>
+                          <div class="vcard-meta">9.7 km from bank<span class="vcard-meta-dot">·</span>51 acres currently registered</div>
+                        </div>
+                        <div class="vcard-actions">
+                          <button class="btn-vcard-primary" onclick="event.stopPropagation();cOpenDetail(null,'kharif','Gummadidurru','9.7 km from bank',633,51,0,'kharif')">See details</button>
+                        </div>
+                      </div>
+                      <div class="vcard-reason">
+                        <span class="acc">633 acres of paddy potential</span> · harvest expected <span class="blue">10–20 Sep (~10 weeks)</span>. Closest village in your top 5 — start onboarding here this week to lock in the crop before competitors arrive.
+                      </div>
+                      <div class="vcard-chips">
+                        <span class="vcard-chip vchip-o">633 acres potential</span>
+                        <span class="vcard-chip vchip-blue">Harvest in ~10 weeks</span>
+                        <span class="vcard-chip vchip-g">Easy distance</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="vcard" onclick="cOpenDetail(null,'kharif','Anigandlapadu','8.3 km from bank',621,78,0,'kharif')">
+                    <div class="vcard-rank-badge">2</div>
+                    <div class="vcard-content">
+                      <div class="vcard-top-row">
+                        <div class="vcard-name-block">
+                          <div class="vcard-name-row">
+                            <div class="vcard-name">Anigandlapadu</div>
+                          </div>
+                          <div class="vcard-meta">8.3 km from bank<span class="vcard-meta-dot">·</span>78 acres currently registered</div>
+                        </div>
+                        <div class="vcard-actions">
+                          <button class="btn-vcard-primary" onclick="event.stopPropagation();cOpenDetail(null,'kharif','Anigandlapadu','8.3 km from bank',621,78,0,'kharif')">See details</button>
+                        </div>
+                      </div>
+                      <div class="vcard-reason">
+                        <span class="acc">621 acres of paddy potential</span> · harvest expected <span class="blue">3–13 Sep (~9 weeks)</span>. Earliest harvest window in your top 5 — visit by mid-July to give farmers time to register and prep.
+                      </div>
+                      <div class="vcard-chips">
+                        <span class="vcard-chip vchip-o">621 acres potential</span>
+                        <span class="vcard-chip vchip-blue">Harvest in ~9 weeks</span>
+                        <span class="vcard-chip vchip-g">Easy distance</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="vcard" onclick="cOpenDetail(null,'kharif','Magallu','13.9 km from bank',652,0,0,'kharif')">
+                    <div class="vcard-rank-badge">3</div>
+                    <div class="vcard-content">
+                      <div class="vcard-top-row">
+                        <div class="vcard-name-block">
+                          <div class="vcard-name-row">
+                            <div class="vcard-name">Magallu</div>
+                          </div>
+                          <div class="vcard-meta">13.9 km from bank<span class="vcard-meta-dot">·</span>0 acres currently registered</div>
+                        </div>
+                        <div class="vcard-actions">
+                          <button class="btn-vcard-primary" onclick="event.stopPropagation();cOpenDetail(null,'kharif','Magallu','13.9 km from bank',652,0,0,'kharif')">See details</button>
+                        </div>
+                      </div>
+                      <div class="vcard-reason">
+                        <span class="acc">652 acres of paddy potential</span> · harvest expected <span class="blue">24 Sep–4 Oct (~12 weeks)</span>. Highest acreage but zero coverage today — this is your largest greenfield opportunity for the season.
+                      </div>
+                      <div class="vcard-chips">
+                        <span class="vcard-chip vchip-o">652 acres potential</span>
+                        <span class="vcard-chip vchip-blue">Harvest in ~12 weeks</span>
+                        <span class="vcard-chip vchip-gray">No coverage today</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="vcard" onclick="cOpenDetail(null,'kharif','Penuganchiprolu','2.4 km from bank',510,545,0,'kharif')">
+                    <div class="vcard-rank-badge">4</div>
+                    <div class="vcard-content">
+                      <div class="vcard-top-row">
+                        <div class="vcard-name-block">
+                          <div class="vcard-name-row">
+                            <div class="vcard-name">Penuganchiprolu</div>
+                          </div>
+                          <div class="vcard-meta">2.4 km from bank<span class="vcard-meta-dot">·</span>545 acres currently registered</div>
+                        </div>
+                        <div class="vcard-actions">
+                          <button class="btn-vcard-primary" onclick="event.stopPropagation();cOpenDetail(null,'kharif','Penuganchiprolu','2.4 km from bank',510,545,0,'kharif')">See details</button>
+                        </div>
+                      </div>
+                      <div class="vcard-reason">
+                        <span class="acc">510 acres of paddy potential</span> · harvest expected <span class="blue">17–27 Sep (~11 weeks)</span>. Closest village to your bank — easy logistics, but you already have strong coverage. Push for the remaining acres.
+                      </div>
+                      <div class="vcard-chips">
+                        <span class="vcard-chip vchip-o">510 acres potential</span>
+                        <span class="vcard-chip vchip-blue">Harvest in ~11 weeks</span>
+                        <span class="vcard-chip vchip-g">Walking distance</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="vcard" onclick="cOpenDetail(null,'kharif','Anumanchipalle','16.3 km from bank',488,488,0,'kharif')">
+                    <div class="vcard-rank-badge">5</div>
+                    <div class="vcard-content">
+                      <div class="vcard-top-row">
+                        <div class="vcard-name-block">
+                          <div class="vcard-name-row">
+                            <div class="vcard-name">Anumanchipalle</div>
+                          </div>
+                          <div class="vcard-meta">16.3 km from bank<span class="vcard-meta-dot">·</span>488 acres currently registered</div>
+                        </div>
+                        <div class="vcard-actions">
+                          <button class="btn-vcard-primary" onclick="event.stopPropagation();cOpenDetail(null,'kharif','Anumanchipalle','16.3 km from bank',488,488,0,'kharif')">See details</button>
+                        </div>
+                      </div>
+                      <div class="vcard-reason">
+                        <span class="acc">488 acres of paddy potential</span> · harvest expected <span class="blue">1–11 Oct (~13 weeks)</span>. Furthest in your top 5 with the latest harvest — plan this last, after closer villages are covered.
+                      </div>
+                      <div class="vcard-chips">
+                        <span class="vcard-chip vchip-o">488 acres potential</span>
+                        <span class="vcard-chip vchip-blue">Harvest in ~13 weeks</span>
+                        <span class="vcard-chip vchip-gray">Long distance</span>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+                <div class="tbl-footer">Harvest dates from GIS satellite forecast · Tap any card for details</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- DETAIL PANEL -->
+      <div class="detail-panel" id="cDetailPanel">
+        <div class="dp-header">
+          <div>
+            <div class="dp-village" id="cDVillage">—</div>
+            <div class="dp-dist" id="cDDist">—</div>
+          </div>
+          <div class="close-btn" onclick="cCloseDetail()">&#215;</div>
+        </div>
+        <div class="dp-body">
+          <div class="dp-map-area">
+            <div class="dp-map-title">
+              <span>Village location &amp; harvest opportunity</span>
+              <span class="dp-map-source">GIS satellite advisory · 20 km radius</span>
+            </div>
+            <div class="dp-map-svg-wrap">
+              <svg id="cDetailMap" viewBox="0 0 384 440" xmlns="http://www.w3.org/2000/svg"></svg>
+            </div>
+          </div>
+          <div>
+            <div class="dp-bd-title">Acreage breakdown</div>
+            <div id="cBreakdown"></div>
+          </div>
+          <div id="cNearby"></div>
+          <div class="todo-card">
+            <div class="todo-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#1b5e20"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+              What to do when you get there
+            </div>
+            <div id="cTodo"></div>
+          </div>
+        </div>
+        <div class="dp-footer">
+          <button class="btn-primary" onclick="openScheduleModal()">Schedule visit</button>
+          <button class="btn-secondary" onclick="showToast('Shared with team on WhatsApp')">Share with team</button>
+        </div>
+      </div>
+
+      <!-- SCHEDULE VISIT MODAL -->
+      <div class="modal-backdrop" id="scheduleModal">
+        <div class="modal">
+          <div class="modal-icon-wrap">
+            <div class="modal-check">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="#2E7D3A"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            </div>
+          </div>
+          <div class="modal-body">
+            <div class="modal-title">Create visit task?</div>
+            <div class="modal-sub">A new task will be added to the <strong>Scheduling</strong> screen, pre-filled with farmers from <span id="modalVillage">—</span>.</div>
+          </div>
+          <div class="modal-details">
+            <div class="modal-detail-row"><span class="modal-detail-label">Village</span><span class="modal-detail-val" id="modalVillage2">—</span></div>
+            <div class="modal-detail-row"><span class="modal-detail-label">Visit date</span><span class="modal-detail-val" id="modalDate">—</span></div>
+            <div class="modal-detail-row"><span class="modal-detail-label">Assigned to</span><span class="modal-detail-val">Girish (you)</span></div>
+            <div class="modal-detail-row"><span class="modal-detail-label">Pre-filled farmers</span><span class="modal-detail-val">6 to talk to</span></div>
+            <div class="modal-detail-row"><span class="modal-detail-label">Visit type</span><span class="modal-detail-val" id="modalType">—</span></div>
+          </div>
+          <div class="modal-actions">
+            <button class="modal-btn-primary" onclick="confirmScheduleVisit()">Create visit task</button>
+            <button class="modal-btn-secondary" onclick="closeScheduleModal()">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div><!-- end protoC -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── SWITCHER ── */
+function showProto(p) {
+  document.querySelectorAll('.proto-screen').forEach(function(s){ s.classList.remove('visible'); });
+  document.querySelectorAll('.sw-tab').forEach(function(t){ t.classList.remove('active'); });
+  document.getElementById('proto'+p).classList.add('visible');
+  document.getElementById('sw-'+p).classList.add('active');
+  closeMobileMenu();
+}
+
+/* ── MOBILE MENU ── */
+function toggleMobileMenu() {
+  document.body.classList.toggle('mobile-menu-open');
+}
+function closeMobileMenu() {
+  document.body.classList.remove('mobile-menu-open');
+}
+
+/* ── PROTO A ── */
+var nudgeOpen = false;
+function showNudge(row, farmer, farmerVillage, nudgeVillage, dist, missing, lost, reason) {
+  document.querySelectorAll('.farmer-row').forEach(function(r){ r.classList.remove('selected'); });
+  row.classList.add('selected');
+  document.getElementById('nudgeVillage').textContent = nudgeVillage;
+  document.getElementById('nudgeMissing').textContent = missing;
+  document.getElementById('nudgeSub').innerHTML =
+    '<span class="grn">' + missing + ' acres</span> of paddy not registered — ' + reason +
+    '. You are already scheduling <strong>' + farmer + '</strong> near ' + farmerVillage + '. ' +
+    'Adding an onboarding stop takes less than half a day.';
+  document.getElementById('nudgeChips').innerHTML =
+    '<span class="nchip nchip-o">' + missing + ' acres unregistered</span>' +
+    '<span class="nchip nchip-g">Paddy ready now</span>' +
+    '<span class="nchip nchip-gray">' + lost + ' ac already lost this season</span>';
+  document.getElementById('nudgeOverlay').classList.add('show');
+  document.getElementById('successBanner').classList.remove('show');
+  nudgeOpen = true;
+}
+function dismissNudge() {
+  document.getElementById('nudgeOverlay').classList.remove('show');
+  document.querySelectorAll('.farmer-row').forEach(function(r){ r.classList.remove('selected'); });
+  nudgeOpen = false;
+}
+function addStop() {
+  var v = document.getElementById('nudgeVillage').textContent;
+  document.getElementById('nudgeOverlay').classList.remove('show');
+  document.getElementById('successText').textContent = 'Onboarding visit added to today\'s schedule — ' + v;
+  document.getElementById('successBanner').classList.add('show');
+  document.querySelectorAll('.farmer-row').forEach(function(r){ r.classList.remove('selected'); });
+  nudgeOpen = false;
+}
+
+/* ── PROTO B ── */
+function showBriefDetail() {
+  document.getElementById('briefDefault').style.display = 'none';
+  document.getElementById('briefDetail').classList.add('show');
+  document.getElementById('skippedView').style.display = 'none';
+}
+function backToBrief() {
+  document.getElementById('briefDefault').style.display = '';
+  document.getElementById('briefDetail').classList.remove('show');
+  document.getElementById('skippedView').style.display = 'none';
+}
+function skipVillage() {
+  document.getElementById('briefDefault').style.display = 'none';
+  document.getElementById('briefDetail').classList.remove('show');
+  document.getElementById('skippedView').style.display = '';
+}
+function toggleWhy() {
+  var panel = document.getElementById('whyPanel');
+  var arrow = document.getElementById('whyArrow');
+  panel.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+/* ── TOAST ── */
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); }, 2800);
+}
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') { dismissNudge(); backToBrief(); cCloseDetail(); closeScheduleModal(); closeMobileMenu(); }
+});
+
+/* ── PROTO C ── */
+var currentPlan = 'rabi-paddy';
+
+function showPlansList() {
+  document.getElementById('planDetailView').style.display = 'none';
+  document.getElementById('plansListView').style.display = '';
+  cCloseDetail();
+}
+
+function openPlan(planId) {
+  currentPlan = planId;
+  document.getElementById('plansListView').style.display = 'none';
+  document.getElementById('planDetailView').style.display = '';
+  // Reset visit banner if showing
+  document.getElementById('visitBanner').classList.remove('show');
+
+  if (planId === 'rabi-paddy') {
+    // Rabi Paddy — existing in-season plan
+    document.getElementById('cPlanId').textContent = 'PLAN ID: 279';
+    document.getElementById('cPlanStatus').textContent = 'ACTIVE';
+    document.getElementById('cPlanStatus').className = 'badge-active';
+    document.getElementById('cPlanTitle').textContent = 'Penugachiprolu Rabi 2026 — Paddy';
+    document.getElementById('cPlanDuration').textContent = '71 Days';
+    document.getElementById('cPlanDates').textContent = '21 Mar → 31 May';
+    document.getElementById('cPlanTarget').textContent = '2,750 mt';
+    document.getElementById('cPlanProduct').textContent = 'Paddy';
+    document.getElementById('cMetric4Label').textContent = 'Active Deals';
+    document.getElementById('cMetric4Val').textContent = '14';
+
+    document.getElementById('preseasonBanner').style.display = 'none';
+
+    document.getElementById('cShortfallText').textContent = 'Critical shortfall: 13,587 acres still needed';
+    document.getElementById('cShortfallPct').textContent = '16.5% land secured';
+    document.getElementById('cShortfallSub').textContent = 'Approximately 1,450 more farmers needed to secure remaining land';
+    document.getElementById('cProgFill').style.width = '16.5%';
+    document.getElementById('cProgLbl').textContent = 'Land progress: 2,238 / 15,825 acres';
+
+    document.getElementById('cAction1').innerHTML = '• 24 interests received. Collect acreage info → <a class="action-link" onclick="showToast(\'Acreage request flow — not in prototype scope\')">Request Acreage Info</a>';
+    document.getElementById('cAction2').innerHTML = '• 4 farmer records with flagged locations → <a class="action-link" onclick="showToast(\'Records correction flow — not in prototype scope\')">Get Records Corrected</a>';
+    document.getElementById('cAction3').innerHTML = '• Follow up with 71 farmers for missing bank details → <a class="action-link" onclick="showToast(\'Bank details flow — not in prototype scope\')">Collect Missing Bank Details</a>';
+
+    document.getElementById('c-harvest-empty').style.display = 'none';
+    document.getElementById('c-harvest-rabi').style.display = '';
+    document.getElementById('c-onboard-rabi').style.display = '';
+    document.getElementById('c-onboard-kharif').style.display = 'none';
+
+    // Default to harvest tab for Rabi
+    cSwitchMode('harvest');
+  } else if (planId === 'kharif-paddy') {
+    // Kharif Paddy — pre-season plan
+    document.getElementById('cPlanId').textContent = 'PLAN ID: 281';
+    document.getElementById('cPlanStatus').textContent = 'UPCOMING';
+    document.getElementById('cPlanStatus').className = 'pl-status-upcoming';
+    document.getElementById('cPlanTitle').textContent = 'Penugachiprolu Kharif 2026 — Paddy';
+    document.getElementById('cPlanDuration').textContent = '78 Days';
+    document.getElementById('cPlanDates').textContent = '15 Jul → 30 Sep';
+    document.getElementById('cPlanTarget').textContent = '5,000 mt';
+    document.getElementById('cPlanProduct').textContent = 'Paddy';
+    document.getElementById('cMetric4Label').textContent = 'Days to Harvest';
+    document.getElementById('cMetric4Val').textContent = '~10 wks';
+
+    document.getElementById('preseasonBanner').style.display = 'flex';
+
+    document.getElementById('cShortfallText').textContent = 'Onboarding window open: 22,500 acres potential';
+    document.getElementById('cShortfallPct').textContent = '4.7% land secured';
+    document.getElementById('cShortfallSub').textContent = 'About 850 farmers need to be onboarded over the next 10 weeks';
+    document.getElementById('cProgFill').style.width = '4.7%';
+    document.getElementById('cProgLbl').textContent = 'Land progress: 1,062 / 22,500 acres potential';
+    document.getElementById('cShortfallLabel').style.color = '#e65100';
+    document.getElementById('cShortfallText').style.color = '#e65100';
+    document.getElementById('cShortfallPct').style.color = '#e65100';
+    document.getElementById('cProgFill').style.background = '#f57c00';
+
+    document.getElementById('cAction1').innerHTML = '• 47 expressions of interest received from previous season — confirm participation → <a class="action-link" onclick="showToast(\'Re-engagement flow — not in prototype scope\')">Send Confirmation SMS</a>';
+    document.getElementById('cAction2').innerHTML = '• 8 villages have no registered farmers yet → <a class="action-link" onclick="showToast(\'Village outreach flow — not in prototype scope\')">Plan Village Visits</a>';
+    document.getElementById('cAction3').innerHTML = '• Last season\'s top performers haven\'t signed up yet → <a class="action-link" onclick="showToast(\'Re-engagement flow — not in prototype scope\')">Re-engage Top Farmers</a>';
+
+    document.getElementById('c-harvest-empty').style.display = '';
+    document.getElementById('c-harvest-rabi').style.display = 'none';
+    document.getElementById('c-onboard-rabi').style.display = 'none';
+    document.getElementById('c-onboard-kharif').style.display = '';
+
+    // Default to onboard tab for Kharif
+    cSwitchMode('onboard');
+  }
+}
+
+function cSwitchMode(m) {
+  var h = m === 'harvest';
+  document.getElementById('c-btn-h').className = 'tog-btn' + (h ? ' active' : '');
+  document.getElementById('c-btn-o').className = 'tog-btn' + (!h ? ' active' : '');
+  document.getElementById('c-harvest').style.display = h ? '' : 'none';
+  document.getElementById('c-onboard').style.display = h ? 'none' : '';
+  cCloseDetail();
+}
+
+function cCloseDetail() {
+  document.getElementById('cDetailPanel').classList.remove('open');
+  document.querySelectorAll('#protoC tr.csel, #protoC .other-row.csel').forEach(function(el){ el.classList.remove('csel'); });
+}
+
+function cOpenDetail(row, mode, village, dist, missing, onboarded, lost, urgency) {
+  document.querySelectorAll('#protoC tr.csel, #protoC .other-row.csel').forEach(function(el){ el.classList.remove('csel'); });
+  if (row) row.classList.add('csel');
+  document.getElementById('cDVillage').textContent = village;
+  document.getElementById('cDDist').textContent = dist;
+  cBuildMap(village, dist, missing, onboarded, urgency);
+  cBuildBreakdown(mode, missing, onboarded, lost);
+  cBuildNearby(mode, village, onboarded);
+  cBuildTodo(mode, village, missing, onboarded);
+  document.getElementById('cDetailPanel').classList.add('open');
+}
+
+function cBuildMap(village, dist, missing, onboarded, urgency) {
+  // Top 5 villages around Penugachiprolu Biomass Bank
+  // Positions are stylized (not actual lat/long), based on direction & distance
+  // from advisory map. Bank is at (192, 220). Scale: 1 km ≈ 7 px on canvas.
+  var villages = {
+    'Penuganchiprolu': {
+      number: 1,
+      polygon: '170,235 188,232 198,243 196,260 178,262 165,250',
+      cx: 182, cy: 247
+    },
+    'Anumanchipalle': {
+      number: 2,
+      polygon: '88,128 115,130 125,148 115,168 92,168 78,148',
+      cx: 102, cy: 150
+    },
+    'Anigandlapadu': {
+      number: 3,
+      polygon: '248,200 272,200 285,215 272,232 250,232 238,215',
+      cx: 261, cy: 217
+    },
+    'Gummadidurru': {
+      number: 4,
+      polygon: '255,250 282,248 295,265 282,282 258,278 246,262',
+      cx: 270, cy: 265
+    },
+    'Magallu': {
+      number: 5,
+      polygon: '210,308 240,305 254,322 240,342 215,340 202,322',
+      cx: 226, cy: 323
+    }
+  };
+
+  var svg = document.getElementById('cDetailMap');
+  if (!svg) return;
+
+  var html = '';
+
+  // Background
+  html += '<rect width="384" height="440" fill="#f7faf5"/>';
+
+  // Distance rings
+  var rings = [
+    { r: 35, label: '5km' },
+    { r: 70, label: '10km' },
+    { r: 105, label: '15km' },
+    { r: 140, label: '20km' }
+  ];
+  rings.forEach(function(r) {
+    html += '<circle cx="192" cy="220" r="'+r.r+'" fill="none" stroke="#c8e6c9" stroke-width="1" stroke-dasharray="3,3"/>';
+    html += '<text x="'+(192 + r.r - 4)+'" y="217" font-size="9" fill="#aaa" text-anchor="end">'+r.label+'</text>';
+  });
+
+  // Render unselected villages first (so selected appears on top)
+  Object.keys(villages).forEach(function(vname) {
+    if (vname === village) return;
+    var v = villages[vname];
+    html += '<polygon points="'+v.polygon+'" fill="#a5d6a7" stroke="#e57373" stroke-width="1.2" opacity="0.7"/>';
+    html += '<text x="'+v.cx+'" y="'+(v.cy + 4)+'" text-anchor="middle" font-size="11" fill="#1b5e20" font-weight="700" opacity="0.85">'+v.number+'</text>';
+  });
+
+  // Render selected village with pulse animation
+  if (villages[village]) {
+    var v = villages[village];
+
+    // Pulse rings (two staggered for continuous effect)
+    html += '<circle cx="'+v.cx+'" cy="'+v.cy+'" r="22" fill="#00e676" opacity="0.6">';
+    html += '<animate attributeName="r" from="22" to="60" dur="1.6s" repeatCount="indefinite"/>';
+    html += '<animate attributeName="opacity" from="0.6" to="0" dur="1.6s" repeatCount="indefinite"/>';
+    html += '</circle>';
+    html += '<circle cx="'+v.cx+'" cy="'+v.cy+'" r="22" fill="#00e676" opacity="0">';
+    html += '<animate attributeName="r" from="22" to="60" begin="0.8s" dur="1.6s" repeatCount="indefinite"/>';
+    html += '<animate attributeName="opacity" from="0.6" to="0" begin="0.8s" dur="1.6s" repeatCount="indefinite"/>';
+    html += '</circle>';
+
+    // Selected village polygon — bright green with bold outline
+    html += '<polygon points="'+v.polygon+'" fill="#2E7D3A" stroke="#00e676" stroke-width="3"/>';
+    html += '<text x="'+v.cx+'" y="'+(v.cy + 4)+'" text-anchor="middle" font-size="13" fill="white" font-weight="700">'+v.number+'</text>';
+
+    // Floating label above the village
+    var labelText = village + ' · ' + dist;
+    var labelWidth = labelText.length * 5.8 + 16;
+    var labelX = v.cx;
+    var labelY = v.cy - 30;
+    // Keep label inside viewBox
+    var halfWidth = labelWidth / 2;
+    if (labelX - halfWidth < 4) labelX = halfWidth + 4;
+    if (labelX + halfWidth > 380) labelX = 380 - halfWidth;
+    if (labelY < 18) labelY = v.cy + 36;
+
+    html += '<rect x="'+(labelX - halfWidth)+'" y="'+(labelY - 13)+'" width="'+labelWidth+'" height="20" rx="4" fill="#1b5e27"/>';
+    html += '<text x="'+labelX+'" y="'+(labelY + 1)+'" text-anchor="middle" font-size="10" fill="white" font-weight="700">'+labelText+'</text>';
+    // Pointer triangle (only if label is above)
+    if (labelY < v.cy) {
+      html += '<polygon points="'+(v.cx-5)+','+(labelY+7)+' '+(v.cx+5)+','+(labelY+7)+' '+v.cx+','+(labelY+13)+'" fill="#1b5e27"/>';
+    }
+  }
+
+  // Bank star at center
+  html += '<circle cx="192" cy="220" r="13" fill="white" stroke="#f57c00" stroke-width="1.5"/>';
+  html += '<polygon points="192,210 195,217 203,217 197,222 200,230 192,225 184,230 187,222 181,217 189,217" fill="#f57c00"/>';
+  html += '<text x="192" y="246" text-anchor="middle" font-size="9" fill="#d84315" font-weight="700">BANK</text>';
+
+  // Legend (bottom-left)
+  html += '<rect x="10" y="408" width="160" height="22" rx="4" fill="white" stroke="#e0e0e0" stroke-width="0.8"/>';
+  html += '<circle cx="22" cy="419" r="5" fill="#00e676" stroke="#2E7D3A" stroke-width="1.5"/>';
+  html += '<text x="32" y="423" font-size="9.5" fill="#555" font-weight="500">Suggested village</text>';
+  html += '<rect x="100" y="414" width="10" height="8" fill="#a5d6a7" stroke="#e57373" stroke-width="0.8"/>';
+  html += '<text x="113" y="423" font-size="9.5" fill="#555" font-weight="500">Top 5</text>';
+
+  // North indicator
+  html += '<g transform="translate(355,30)">';
+  html += '<text x="0" y="-6" text-anchor="middle" font-size="9" fill="#aaa" font-weight="700">N</text>';
+  html += '<polygon points="0,-2 -4,8 0,4 4,8" fill="#bbb"/>';
+  html += '</g>';
+
+  svg.innerHTML = html;
+}
+
+function cBuildBreakdown(mode, missing, onboarded, lost) {
+  var rows;
+  if (mode === 'harvest') {
+    var ongoing = Math.round(missing*0.76), standing = missing - ongoing;
+    rows = [
+      {c:'#43a047', label:'Ready to harvest now', hint:'Harvestable within 7–8 days', val:ongoing, vc:'#2E7D3A'},
+      {c:'#8bc34a', label:'Coming up soon', hint:'Ready after 8 days', val:standing, vc:'#558b2f'},
+      {c:'#ef9f27', label:'On your platform', hint:'Registered farmers in this village', val:onboarded, vc:'#ef9f27'},
+      {c:'#bbb', label:'Already harvested', hint:'Opportunity missed', val:lost, vc:'#aaa'}
+    ];
+  } else if (mode === 'kharif') {
+    rows = [
+      {c:'#0277bd', label:'Acreage potential', hint:'Forecasted paddy from GIS satellite data', val:missing, vc:'#0277bd'},
+      {c:'#43a047', label:'Already on platform', hint:'Farmers registered this season', val:onboarded, vc:'#2E7D3A'},
+      {c:'#f57c00', label:'Onboarding gap', hint:'Acres still to register before harvest', val:Math.max(0, missing-onboarded), vc:'#e65100'}
+    ];
+  } else {
+    rows = [
+      {c:'#e53935', label:'Farmers not registered', hint:'Your onboarding target', val:missing, vc:'#c62828'},
+      {c:'#43a047', label:'Already on platform', hint:'Registered farmers', val:onboarded, vc:'#2E7D3A'},
+      {c:'#bbb', label:'Already lost this season', hint:'Crop harvested, farmers gone for season', val:lost, vc:'#aaa'}
+    ];
+  }
+  document.getElementById('cBreakdown').innerHTML = rows.map(function(r){
+    return '<div class="dp-bd-row"><div class="dp-bd-left"><div class="dp-dot" style="background:'+r.c+'"></div><div><div class="dp-bd-label">'+r.label+'</div><div class="dp-bd-hint">'+r.hint+'</div></div></div><div class="dp-bd-val" style="color:'+r.vc+'">'+r.val+'</div></div>';
+  }).join('');
+}
+
+function cBuildNearby(mode, village, onboarded) {
+  var el = document.getElementById('cNearby');
+  if (onboarded === 0) {
+    el.innerHTML = '<div style="font-size:12px;color:#888;font-weight:600;margin-bottom:6px;">Registered farmers</div><div style="font-size:12px;color:#aaa;">No farmers registered from this village yet.</div>';
+    return;
+  }
+  var names = ['K. Ramu','D. Saidhulu','K. Lakshmi Narayana','Sanjevaya','K. Ashok'];
+  var acres = [15,12,13,11,10];
+  var count = Math.min(Math.ceil(onboarded/45), names.length);
+  var html = '<div style="font-size:12px;color:#333;font-weight:700;margin-bottom:8px;">Registered farmers ('+count+' shown)</div>';
+  for (var i=0;i<count;i++) {
+    html += '<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f5f5f5;font-size:12px;"><span style="color:#222;font-weight:500;">'+names[i]+'</span><span style="color:#2E7D3A;font-weight:700;">'+acres[i]+' acres</span></div>';
+  }
+  el.innerHTML = html;
+}
+
+function cBuildTodo(mode, village, missing, onboarded) {
+  var items;
+  if (mode === 'harvest') {
+    items = ['Call registered farmers from <strong>'+village+'</strong> to confirm harvest date.','Check aggregation equipment — slasher, raker, baler — is available.','Add these farmers to <strong>this week\'s schedule</strong> immediately.'];
+  } else if (mode === 'kharif') {
+    items = [
+      'Visit <strong>'+village+'</strong> in the next 1–2 weeks to start onboarding ahead of harvest season.',
+      'Talk to farmers about Kharif paddy plans — confirm sowing dates and expected acreage.',
+      'Register interested farmers as Agri-Partners. Target: at least <strong>'+Math.round((missing-onboarded)*0.4)+' acres</strong> in this visit.',
+      'Schedule a follow-up visit <strong>4 weeks before forecasted harvest</strong> to lock in commitment.',
+      'Set a calendar reminder for harvest week (10–20 Sep) to start activity scheduling.'
+    ];
+  } else {
+    items = ['Visit <strong>'+village+'</strong> and talk to farmers with paddy fields not yet registered.','Collect their <strong>name, phone, and acreage</strong> and register as Agri-Partner.','Target: at least <strong>'+Math.round(missing*0.3)+' acres</strong> registered in this visit.','For interested farmers who need time, create a <strong>shadow profile</strong> and follow up in 3 days.'];
+  }
+  document.getElementById('cTodo').innerHTML = items.map(function(t,i){
+    return '<div class="todo-item"><div class="todo-num">'+(i+1)+'</div><div class="todo-text">'+t+'</div></div>';
+  }).join('');
+}
+
+/* Schedule visit modal flow */
+var pendingVisit = { village: '', mode: '' };
+function openScheduleModal() {
+  var v = document.getElementById('cDVillage').textContent;
+  var isHarvest = document.getElementById('c-harvest').style.display !== 'none';
+  pendingVisit.village = v;
+  pendingVisit.mode = isHarvest ? 'harvest' : 'onboard';
+  document.getElementById('modalVillage').textContent = v;
+  document.getElementById('modalVillage2').textContent = v;
+  // Set tomorrow's date
+  var d = new Date(); d.setDate(d.getDate() + 1);
+  var dateStr = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  document.getElementById('modalDate').textContent = dateStr;
+  document.getElementById('modalType').textContent = isHarvest ? 'Harvest follow-up' : 'Onboarding visit';
+  document.getElementById('scheduleModal').classList.add('show');
+}
+function closeScheduleModal() {
+  document.getElementById('scheduleModal').classList.remove('show');
+}
+function confirmScheduleVisit() {
+  closeScheduleModal();
+  cCloseDetail();
+  // Show banner with details
+  document.getElementById('vbVillage').textContent = pendingVisit.village;
+  var d = new Date(); d.setDate(d.getDate() + 1);
+  var dateStr = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  document.getElementById('vbDate').textContent = dateStr;
+  document.getElementById('visitBanner').classList.add('show');
+  // Scroll banner into view
+  document.querySelector('#protoC .plan-body').scrollTop = 0;
+}
+
+/* Why this village (Option 1) */
+function toggleWhyC() {
+  var p = document.getElementById('whyPanelC');
+  var a = document.getElementById('whyArrowC');
+  p.classList.toggle('open');
+  a.classList.toggle('open');
+}
+</script>
+</body>
+</html>
